@@ -41,6 +41,9 @@ Route::get('/', function () {
 Route::get('/hosting', [App\Http\Controllers\HostingPlanController::class, 'publicIndex'])->name('public.hosting.index');
 Route::get('/domains', [App\Http\Controllers\DomainPriceController::class, 'publicIndex'])->name('public.domains.index');
 Route::get('/domains/search', [App\Http\Controllers\DomainPriceController::class, 'publicSearch'])->name('public.domains.search');
+Route::get('/api/public/domains/search', [App\Http\Controllers\DomainPriceController::class, 'publicSearchApi'])
+    ->middleware('throttle:30,1')
+    ->name('api.public.domains.search');
 Route::get('/demo-web', [App\Http\Controllers\DemoWebsiteController::class, 'publicPage'])->name('public.demos.index');
 Route::get('/demo-web/embed', [App\Http\Controllers\DemoWebsiteController::class, 'embedListing'])->name('public.demos.embed');
 Route::get('/demo-web/embed.js', [App\Http\Controllers\DemoWebsiteController::class, 'embedJs'])->name('public.demos.embedJs');
@@ -53,8 +56,72 @@ Route::get('/api/oembed', [App\Http\Controllers\DemoWebsiteController::class, 'o
 
 // Public blog pages (accessible without login)
 Route::get('/blog', [App\Http\Controllers\BlogController::class, 'index'])->name('blog.index');
+Route::get('/blog/feed', function () {
+    $base = rtrim(config('app.url'), '/');
+    $posts = \App\Models\BlogPost::published()
+        ->with('author')
+        ->orderByDesc('published_at')
+        ->limit(20)
+        ->get(['title', 'slug', 'excerpt', 'published_at', 'user_id']);
+
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n"
+        .'<rss version="2.0"><channel>'
+        .'<title>'.htmlspecialchars(config('app.name').' — Blog', ENT_XML1).'</title>'
+        .'<link>'.$base.'/blog</link>'
+        .'<description>Panduan hosting, domain, dan website dari WebSweetStudio</description>';
+    foreach ($posts as $post) {
+        $xml .= '<item>'
+            .'<title>'.htmlspecialchars($post->title, ENT_XML1).'</title>'
+            .'<link>'.$base.'/blog/'.$post->slug.'</link>'
+            .'<guid>'.$base.'/blog/'.$post->slug.'</guid>'
+            .'<pubDate>'.$post->published_at->toRfc2822String().'</pubDate>'
+            .'<description>'.htmlspecialchars($post->excerpt ?? '', ENT_XML1).'</description>'
+            .'</item>';
+    }
+    $xml .= '</channel></rss>';
+
+    return response($xml, 200, ['Content-Type' => 'application/rss+xml']);
+})->name('blog.feed');
+
 Route::get('/blog/{blogPost:slug}', [App\Http\Controllers\BlogController::class, 'show'])->name('blog.show');
 Route::get('/blog/category/{category:slug}', [App\Http\Controllers\BlogController::class, 'category'])->name('blog.category');
+
+// Sitemap & RSS untuk mesin pencari
+Route::get('/sitemap.xml', function () {
+    $base = rtrim(config('app.url'), '/');
+    $urls = [
+        ['loc' => $base.'/', 'priority' => '1.0'],
+        ['loc' => $base.'/hosting', 'priority' => '0.9'],
+        ['loc' => $base.'/domains', 'priority' => '0.9'],
+        ['loc' => $base.'/demo-web', 'priority' => '0.8'],
+        ['loc' => $base.'/blog', 'priority' => '0.8'],
+    ];
+
+    $posts = \App\Models\BlogPost::published()
+        ->orderByDesc('published_at')
+        ->get(['slug', 'updated_at']);
+    foreach ($posts as $post) {
+        $urls[] = ['loc' => $base.'/blog/'.$post->slug, 'lastmod' => $post->updated_at->toAtomString(), 'priority' => '0.7'];
+    }
+
+    $categories = \App\Models\BlogCategory::query()
+        ->whereHas('publishedPosts')
+        ->get(['slug']);
+    foreach ($categories as $category) {
+        $urls[] = ['loc' => $base.'/blog/category/'.$category->slug, 'priority' => '0.6'];
+    }
+
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+    foreach ($urls as $url) {
+        $xml .= '<url><loc>'.htmlspecialchars($url['loc'], ENT_XML1).'</loc>'
+            .(isset($url['lastmod']) ? '<lastmod>'.$url['lastmod'].'</lastmod>' : '')
+            .'<priority>'.$url['priority'].'</priority></url>';
+    }
+    $xml .= '</urlset>';
+
+    return response($xml, 200, ['Content-Type' => 'application/xml']);
+})->name('sitemap');
+
 
 // Agent AI endpoint — insert blog post via Bearer token
 Route::post('/api/agent/blog', [App\Http\Controllers\Api\AgentBlogController::class, 'store'])

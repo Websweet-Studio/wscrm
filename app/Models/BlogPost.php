@@ -138,7 +138,7 @@ class BlogPost extends Model
 
     public function getFormattedDateAttribute()
     {
-        return $this->published_at ? $this->published_at->format('d M Y') : null;
+        return $this->published_at ? $this->published_at->locale('id')->translatedFormat('d M Y') : null;
     }
 
     public function getFeaturedImageUrlAttribute()
@@ -158,7 +158,14 @@ class BlogPost extends Model
     // Helper methods
     public function incrementViews()
     {
-        $this->increment('views_count');
+        // Jangan sentuh updated_at: dateModified schema Article harus ikut perubahan konten,
+        // bukan jumlah view.
+        $this->newQueryWithoutRelationships()
+            ->whereKey($this->getKey())
+            ->toBase()
+            ->increment('views_count');
+
+        $this->views_count++;
     }
 
     public function incrementLikes()

@@ -5,6 +5,22 @@ export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
 }
 
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const BULAN_PANJANG = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+// Format angka gaya id-ID (pemisah ribuan '.', desimal ',') tanpa Intl
+// supaya tidak memicu inisialisasi ICU di main thread saat hidrasi.
+function formatAngka(value: number): string {
+    const fixed = Math.round(Math.abs(value) * 100) / 100;
+    const [intPart, fracRaw] = fixed.toFixed(2).split('.');
+    const frac = fracRaw.replace(/0+$/, '');
+    const intFmt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return frac ? `${intFmt},${frac}` : intFmt;
+}
+
 export function formatPrice(price: number | string, currency: string = 'IDR'): string {
     const numPrice = typeof price === 'string' ? parseFloat(price) : price;
 
@@ -12,12 +28,11 @@ export function formatPrice(price: number | string, currency: string = 'IDR'): s
         return `${currency} 0`;
     }
 
-    return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: currency === 'IDR' ? 'IDR' : 'USD',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-    }).format(numPrice);
+    const sign = numPrice < 0 ? '-' : '';
+    if (currency === 'IDR') {
+        return `${sign}Rp\u00A0${formatAngka(numPrice)}`;
+    }
+    return `${sign}US$${formatAngka(numPrice)}`;
 }
 
 export function getHostingPlanFinalPrice(plan: {
@@ -86,13 +101,6 @@ export function formatDate(date: string | Date, format: string = 'short'): strin
         return 'Invalid Date';
     }
 
-    const options: Intl.DateTimeFormatOptions = {
-        year: 'numeric',
-        month: format === 'long' ? 'long' : 'short',
-        day: 'numeric',
-    };
-
-    return new Intl.DateTimeFormat('id-ID', options).format(dateObj);
+    const bulan = format === 'long' ? BULAN_PANJANG : BULAN_PENDEK;
+    return `${dateObj.getDate()} ${bulan[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
 }
-
-// Remove unused function - not needed with Reka UI approach

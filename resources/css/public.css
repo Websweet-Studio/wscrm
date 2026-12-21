@@ -1,0 +1,43 @@
+/*
+  CSS halaman publik statis (landing, hosting, domain, blog, SSS).
+  Tailwind hanya memindai file yang dipakai halaman publik supaya bundelnya
+  kecil dan bisa di-inline ke <head> tanpa request stylesheet blocking.
+*/
+@import 'tailwindcss' source(none);
+@import './pixel-ui.css';
+
+@source '../js/pages/CustomerWelcome.vue';
+@source '../js/pages/Public/Hosting/Index.vue';
+@source '../js/pages/Public/Domains/Index.vue';
+@source '../js/pages/Public/Domains/Search.vue';
+@source '../js/pages/Public/Demos/Index.vue';
+@source '../js/pages/Blog/Index.vue';
+@source '../js/pages/Blog/Category.vue';
+@source '../js/pages/Blog/Show.vue';
+@source '../js/components/CustomerHeader.vue';
+@source '../js/components/CustomerFooter.vue';
+@source '../js/components/PixelField.vue';
+@source '../js/layouts/CustomerPublicLayout.vue';
+@source '../views/app.blade.php';
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, currentColor);
+    }
+
+    html {
+        height: 100%;
+        overflow-x: hidden;
+    }
+
+    body {
+        height: 100%;
+        min-height: 100vh;
+        overflow-x: hidden;
+        position: relative;
+    }
+}

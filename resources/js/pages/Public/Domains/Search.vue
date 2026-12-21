@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelField from '@/components/PixelField.vue';
 import CustomerPublicLayout from '@/layouts/CustomerPublicLayout.vue';
 import { formatPrice } from '@/lib/utils';
 import { Link, router } from '@inertiajs/vue3';
@@ -77,8 +78,11 @@ const waLink = (domain: string) => {
 </script>
 
 <template>
-    <CustomerPublicLayout :title="`Hasil pencarian ${requestedDomain || domain}`">
-        <section class="kcontainer pt-16 pb-16 md:pt-20 md:pb-24">
+    <CustomerPublicLayout :title="`Hasil pencarian ${requestedDomain || domain}`" :description="`Ketersediaan domain ${requestedDomain || domain} beserta saran ekstensi lain dan harganya per tahun.`">
+        <section class="kcontainer pixel-ui domains-page pt-10 pb-16 md:pt-14 md:pb-24">
+            <div class="kcard relative overflow-hidden">
+                <PixelField class="absolute inset-0" :cell="8" :fps="2" />
+                <div class="relative px-6 py-10 sm:px-10 sm:py-14">
             <div class="max-w-2xl">
                 <h1 class="text-3xl sm:text-4xl md:text-[2.75rem] md:leading-[1.1]">
                     <template v-if="jumlahTersedia > 0">{{ domain }} masih bisa dipakai.</template>
@@ -89,14 +93,16 @@ const waLink = (domain: string) => {
                 </p>
             </div>
 
-            <form class="mt-8 flex max-w-2xl flex-col gap-2 sm:flex-row" @submit.prevent="searchAgain">
+            <form method="get" action="/domains/search" class="mt-8 flex max-w-2xl flex-col gap-2 sm:flex-row">
                 <label for="search-again" class="sr-only">Cari domain lain</label>
                 <div class="relative flex-1">
                     <Search class="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2" style="color: var(--kpub-faint);" />
-                    <input id="search-again" v-model="newSearch" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="Coba nama lain" class="kfield kfield-icon" />
+                    <input id="search-again" name="domain" v-model="newSearch" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="Coba nama lain" class="kfield kfield-icon" />
                 </div>
                 <button type="submit" class="kbtn kbtn-primary shrink-0">Cari lagi</button>
             </form>
+                </div>
+            </div>
 
             <!-- Hasil: satu baris per ekstensi, harga hanya untuk yang tersedia -->
             <div v-if="hasil.length" class="kcard mt-10 overflow-hidden">
@@ -111,7 +117,7 @@ const waLink = (domain: string) => {
                             <span class="truncate text-base font-medium">{{ h.fullDomain }}</span>
                             <span
                                 v-if="h.tersedia"
-                                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium"
                                 style="background-color: var(--kpub-green-soft); color: var(--kpub-green);"
                             >
                                 <Check class="h-3 w-3" />
@@ -119,12 +125,12 @@ const waLink = (domain: string) => {
                             </span>
                             <span
                                 v-else-if="h.belumDiketahui"
-                                class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                class="px-2 py-0.5 text-[11px] font-medium"
                                 style="background-color: #f2f1ec; color: #6b6257;"
                             >Gagal dicek</span>
                             <span
                                 v-else
-                                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium"
                                 style="background-color: #f4f4f4; color: #585856;"
                             >
                                 <X class="h-3 w-3" />
@@ -181,3 +187,29 @@ const waLink = (domain: string) => {
         </section>
     </CustomerPublicLayout>
 </template>
+
+<style scoped>
+.domains-page h1,
+.domains-page h2,
+.domains-page h3 {
+    font-family: var(--kpub-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+}
+
+.domains-page .kcard,
+.domains-page .kfield {
+    border-radius: 0;
+}
+
+.domains-page .kbtn {
+    border-radius: 0;
+    clip-path: polygon(
+        0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
+        calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+        100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+        8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)
+    );
+}
+</style>

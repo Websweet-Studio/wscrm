@@ -1,0 +1,19 @@
+---
+import PublicLayout from '../../../layouts/PublicLayout.astro';
+import DomainSearchPage from '../../../components/DomainSearchPage.vue';
+import data from '../../../data/public.json';
+import { makePage } from '../../../lib/page';
+
+const title = 'Cek Ketersediaan Domain';
+const page = makePage('/domains/search', title);
+---
+
+<PublicLayout
+    title={title}
+    description="Ketersediaan domain dan saran ekstensi beserta harga registrasi dan perpanjangan per tahun."
+    path="/domains/search"
+    robots="noindex, follow"
+    hydrated
+>
+    <DomainSearchPage client:load page={page} domainPrices={data.domains.domainPrices} />
+</PublicLayout>

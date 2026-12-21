@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CustomerPublicLayout from '@/layouts/CustomerPublicLayout.vue';
 import { Link } from '@inertiajs/vue3';
-import { ArrowLeft } from 'lucide-vue-next';
+import { formatDate as formatDateShared } from '@/lib/utils';
 
 interface BlogCategory {
     id: number;
@@ -57,8 +57,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const formatDate = (dateString: string) =>
-    new Date(dateString).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+const formatDate = (dateString: string) => formatDateShared(dateString, 'long');
 
 const getTypeText = (type: string) => {
     switch (type) {
@@ -85,13 +84,16 @@ const formatPaginationLabel = (label: string) =>
 </script>
 
 <template>
-    <CustomerPublicLayout :title="`${category.name} - Blog WebSweetStudio`">
+    <CustomerPublicLayout>
         <section class="border-b" style="border-color: var(--kpub-line);">
             <div class="kcontainer pt-12 pb-10 md:pt-16">
-                <Link href="/blog" class="inline-flex items-center gap-1.5 text-sm transition-colors hover:opacity-70" style="color: var(--kpub-muted);">
-                    <ArrowLeft class="h-3.5 w-3.5" />
-                    Semua artikel
-                </Link>
+                <nav class="flex flex-wrap items-center gap-1.5 text-sm" style="color: var(--kpub-muted);" aria-label="Remah roti">
+                    <Link href="/" class="transition-colors hover:opacity-70">Beranda</Link>
+                    <span aria-hidden="true">/</span>
+                    <Link href="/blog" class="transition-colors hover:opacity-70">Blog</Link>
+                    <span aria-hidden="true">/</span>
+                    <span>{{ category.name }}</span>
+                </nav>
                 <h1 class="mt-4 text-3xl sm:text-4xl md:text-[2.75rem] md:leading-[1.1]">{{ category.name }}</h1>
                 <p v-if="category.description" class="mt-3 max-w-2xl text-base" style="color: var(--kpub-muted);">{{ category.description }}</p>
                 <p class="knum mt-3 text-sm" style="color: var(--kpub-muted);">{{ posts.total }} tulisan dalam kategori ini</p>
@@ -109,6 +111,8 @@ const formatPaginationLabel = (label: string) =>
                                         :src="post.featured_image_url || '/1.png'"
                                         :alt="post.title"
                                         class="aspect-[16/10] w-full object-cover"
+                                        width="320"
+                                        height="200"
                                         loading="lazy"
                                     />
                                 </Link>
@@ -193,6 +197,16 @@ const formatPaginationLabel = (label: string) =>
                                 <div class="knum mt-1 text-xs" style="color: var(--kpub-faint);">{{ recent.formatted_date || formatDate(recent.created_at) }}</div>
                             </Link>
                         </div>
+                    </div>
+
+                    <div class="kcard p-5">
+                        <h2 class="text-base">Butuh layanan untuk website Anda?</h2>
+                        <p class="mt-2 text-sm" style="color: var(--kpub-muted);">Paket hosting, domain, dan contoh website siap pakai.</p>
+                        <ul class="mt-3 space-y-2 text-sm">
+                            <li><Link href="/hosting" class="underline-offset-2 hover:underline">Paket hosting &amp; VPS</Link></li>
+                            <li><Link href="/domains" class="underline-offset-2 hover:underline">Cek harga domain</Link></li>
+                            <li><Link href="/demo-web" class="underline-offset-2 hover:underline">Lihat demo website</Link></li>
+                        </ul>
                     </div>
                 </aside>
             </div>

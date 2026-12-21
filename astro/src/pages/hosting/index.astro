@@ -1,0 +1,21 @@
+---
+import PublicLayout from '../../layouts/PublicLayout.astro';
+import HostingPage from '../../components/pages/HostingPage.vue';
+import data from '../../data/public.json';
+import { makePage } from '../../lib/page';
+
+const title = 'Paket Shared Hosting & VPS Profesional';
+const page = makePage('/hosting', title);
+const propsData = {
+    hostingPlans: data.hosting.hostingPlans,
+    filters: { search: '', tab: 'hosting' },
+};
+---
+
+<PublicLayout
+    title={title}
+    description="Harga hosting dan VPS per tahun dengan SSL, backup harian, dan panel kontrol. Naik kelas kapan saja tanpa pindah server."
+    path="/hosting"
+>
+    <HostingPage page={page} data={propsData} />
+</PublicLayout>

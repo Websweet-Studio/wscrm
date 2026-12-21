@@ -1,0 +1,62 @@
+---
+import PublicLayout from '../../layouts/PublicLayout.astro';
+import BlogIndexPage from '../../components/pages/BlogIndexPage.vue';
+import data from '../../data/public.json';
+import { makePage, withoutContent } from '../../lib/page';
+const title = 'Blog Hosting, Domain & Website untuk Pemilik Usaha';
+const description =
+    'Panduan teknis hosting, domain, dan website untuk pemilik usaha: cara memilih layanan, harga wajar, dan tips praktis dari tim WebSweetStudio.';
+const appUrl = data.app_url.replace(/\/$/, '');
+
+const allPosts = data.blog.posts as Record<string, any>[];
+const featuredPosts = allPosts.filter((post) => post.is_featured).map(withoutContent);
+const pinnedPosts = allPosts.filter((post) => post.is_pinned).map(withoutContent);
+const regularPosts = allPosts
+    .filter((post) => !post.is_featured && !post.is_pinned)
+    .map(withoutContent);
+const recentPosts = allPosts.slice(0, 5).map(withoutContent);
+const popularPosts = [...allPosts]
+    .sort((a, b) => Number(b.views_count || 0) - Number(a.views_count || 0))
+    .slice(0, 5)
+    .map(withoutContent);
+
+const propsData = {
+    featuredPosts,
+    pinnedPosts,
+    posts: {
+        data: regularPosts,
+        current_page: 1,
+        last_page: 1,
+        per_page: 12,
+        total: regularPosts.length,
+        links: [],
+    },
+    recentPosts,
+    popularPosts,
+    categories: data.blog.categories,
+    filters: {},
+};
+const page = makePage('/blog', title);
+const jsonLd = [
+    {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Blog WebSweetStudio',
+        description,
+        url: `${appUrl}/blog`,
+        inLanguage: 'id-ID',
+    },
+    {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${appUrl}/` },
+            { '@type': 'ListItem', position: 2, name: 'Blog', item: `${appUrl}/blog` },
+        ],
+    },
+];
+---
+
+<PublicLayout title={title} description={description} path="/blog" jsonLd={jsonLd}>
+    <BlogIndexPage page={page} data={propsData} />
+</PublicLayout>

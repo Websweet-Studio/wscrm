@@ -8,7 +8,7 @@ import { defineConfig } from 'vite';
 export default defineConfig(({ command }) => {
     const plugins = [
         laravel({
-            input: ['resources/js/app.ts'],
+            input: ['resources/js/app.ts', 'resources/js/public.ts', 'resources/css/public.css'],
             ssr: 'resources/js/ssr.ts',
             refresh: true,
         }),

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import CustomerPublicLayout from '@/layouts/CustomerPublicLayout.vue';
+import PixelField from '@/components/PixelField.vue';
 import { Link } from '@inertiajs/vue3';
+import { formatDate as formatDateShared } from '@/lib/utils';
 import { computed } from 'vue';
 
 interface BlogCategory {
@@ -63,8 +65,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const formatDate = (dateString: string) =>
-    new Date(dateString).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+const formatDate = (dateString: string) => formatDateShared(dateString, 'long');
 
 const getTypeText = (type: string) => {
     switch (type) {
@@ -96,14 +97,22 @@ const formatPaginationLabel = (label: string) => {
 </script>
 
 <template>
-    <CustomerPublicLayout title="Blog">
-        <section class="kcontainer pt-16 pb-16 md:pt-20 md:pb-24">
-            <div class="max-w-2xl">
-                <h1 class="text-4xl sm:text-5xl md:text-[3.25rem] md:leading-[1.08]">Catatan dari dapur kami.</h1>
-                <p class="mt-4 text-base sm:text-lg" style="color: var(--kpub-muted);">
-                    Panduan teknis, pengumuman layanan, dan hal-hal yang kami pelajari sambil mengurus hosting.
-                </p>
+    <CustomerPublicLayout>
+        <section class="kcontainer pixel-ui pt-10 pb-12 md:pt-14 md:pb-16">
+            <div class="hero-pixel kcard relative overflow-hidden">
+                <PixelField class="absolute inset-0" :cell="8" :fps="2" />
+                <div class="relative px-6 py-10 sm:px-10 sm:py-14">
+                    <div class="max-w-2xl">
+                        <h1 class="text-4xl sm:text-5xl md:text-[3.25rem] md:leading-[1.08]">Catatan dari dapur kami soal hosting, domain, dan website.</h1>
+                        <p class="mt-4 text-base sm:text-lg" style="color: var(--kpub-muted);">
+                            Panduan teknis, pengumuman layanan, dan hal-hal yang kami pelajari sambil mengurus hosting.
+                        </p>
+                    </div>
+                </div>
             </div>
+        </section>
+
+        <section class="kcontainer pb-16 md:pb-24">
 
             <!-- Unggulan: gambar besar menempel di atas, teks di bawahnya -->
             <div v-if="utama" class="mt-12 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
@@ -115,6 +124,8 @@ const formatPaginationLabel = (label: string) => {
                                     :src="utama.featured_image_url || '/1.png'"
                                     :alt="utama.title"
                                     class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                    width="1200"
+                                    height="675"
                                     loading="eager"
                                 />
                             </div>
@@ -202,6 +213,8 @@ const formatPaginationLabel = (label: string) => {
                                     :src="post.featured_image_url || '/1.png'"
                                     :alt="post.title"
                                     class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                    width="640"
+                                    height="400"
                                     loading="lazy"
                                 />
                             </div>
@@ -251,3 +264,9 @@ const formatPaginationLabel = (label: string) => {
         </section>
     </CustomerPublicLayout>
 </template>
+
+<style scoped>
+.hero-pixel.kcard {
+    border-radius: 0;
+}
+</style>

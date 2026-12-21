@@ -33,6 +33,12 @@ yarn-error.log
 # Build output
 /dist
 
+# Astro static site
+/astro/node_modules
+/astro/dist
+/astro/.astro
+/astro/src/data/public.json
+
 # UI components
 /test-extract.claude/settings.json
 /.claude/

@@ -15,9 +15,11 @@ class BlogController extends Controller
         $query = BlogPost::with(['category', 'author'])
             ->published()
             ->when($request->search, function ($q, $search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('excerpt', 'like', "%{$search}%")
-                    ->orWhere('content', 'like', "%{$search}%");
+                $q->where(function ($inner) use ($search) {
+                    $inner->where('title', 'like', "%{$search}%")
+                        ->orWhere('excerpt', 'like', "%{$search}%")
+                        ->orWhere('content', 'like', "%{$search}%");
+                });
             })
             ->when($request->category, function ($q, $category) {
                 $q->where('blog_category_id', $category);
@@ -42,10 +44,13 @@ class BlogController extends Controller
             ->limit(3)
             ->get();
 
-        // Get regular posts (excluding featured and pinned)
+        // Get regular posts (excluding featured and pinned). Saat mencari,
+        // semuanya ikut supaya artikel unggulan tetap muncul di hasil.
         $posts = $query
-            ->where('is_featured', false)
-            ->where('is_pinned', false)
+            ->when(! $request->search, function ($q) {
+                $q->where('is_featured', false)
+                    ->where('is_pinned', false);
+            })
             ->latest('published_at')
             ->paginate(12)
             ->withQueryString();
@@ -67,6 +72,9 @@ class BlogController extends Controller
             ->ordered()
             ->withCount(['publishedPosts'])
             ->get();
+
+        $this->hideAuthorContact($featuredPosts, $pinnedPosts, $posts->getCollection(), $recentPosts, $popularPosts);
+        $this->hideContent($featuredPosts, $pinnedPosts, $posts->getCollection(), $recentPosts, $popularPosts);
 
         return Inertia::render('Blog/Index', [
             'featuredPosts' => $featuredPosts,
@@ -103,6 +111,9 @@ class BlogController extends Controller
             ->limit(5)
             ->get();
 
+        $this->hideAuthorContact($blogPost, $relatedPosts, $recentPosts);
+        $this->hideContent($relatedPosts, $recentPosts);
+
         return Inertia::render('Blog/Show', [
             'post' => $blogPost,
             'relatedPosts' => $relatedPosts,
@@ -131,11 +142,54 @@ class BlogController extends Controller
             ->withCount(['publishedPosts'])
             ->get();
 
+        $this->hideAuthorContact($posts->getCollection(), $recentPosts);
+        $this->hideContent($posts->getCollection(), $recentPosts);
+
         return Inertia::render('Blog/Category', [
             'category' => $category,
             'posts' => $posts,
             'recentPosts' => $recentPosts,
             'categories' => $categories,
         ]);
+    }
+
+    /**
+     * Sembunyikan kontak/field internal penulis dari props Inertia publik.
+     * Halaman publik hanya memakai author.name; email tidak boleh ikut terserialisasi.
+     */
+    private function hideAuthorContact(BlogPost|iterable ...$collections): void
+    {
+        foreach ($collections as $collection) {
+            $posts = $collection instanceof BlogPost ? [$collection] : $collection;
+
+            foreach ($posts as $post) {
+                $post->makeHidden(['user_id', 'meta_data']);
+
+                if ($post->relationLoaded('author') && $post->author) {
+                    $post->author->makeHidden([
+                        'id',
+                        'username',
+                        'email',
+                        'email_verified_at',
+                        'role',
+                        'remember_token',
+                        'created_at',
+                        'updated_at',
+                    ]);
+                }
+            }
+        }
+    }
+
+    /** List/kartu tidak merender isi artikel; buang dari props agar payload HTML kecil. */
+    private function hideContent(BlogPost|iterable ...$collections): void
+    {
+        foreach ($collections as $collection) {
+            $posts = $collection instanceof BlogPost ? [$collection] : $collection;
+
+            foreach ($posts as $post) {
+                $post->makeHidden(['content']);
+            }
+        }
     }
 }

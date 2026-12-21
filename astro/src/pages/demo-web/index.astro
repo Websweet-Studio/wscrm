@@ -1,0 +1,45 @@
+---
+import PublicLayout from '../../layouts/PublicLayout.astro';
+import DemoPage from '../../components/pages/DemoPage.vue';
+import data from '../../data/public.json';
+import { makePage } from '../../lib/page';
+
+const title = 'Demo Website & Template';
+const description =
+    'Contoh website yang sudah jadi untuk UMKM, sekolah, properti, dan lainnya. Bisa dibuka langsung di browser, bukan tangkapan layar.';
+const appUrl = data.app_url.replace(/\/$/, '');
+const demos = data.demos.demos as Record<string, any>[];
+const total = demos.length;
+const page = makePage('/demo-web', title);
+
+const propsData = {
+    demos: {
+        data: demos,
+        current_page: 1,
+        last_page: Math.max(1, Math.ceil(total / 12)),
+        per_page: 12,
+        total,
+        from: total ? 1 : 0,
+        to: Math.min(12, total),
+        prev_page_url: null,
+        next_page_url: null,
+    },
+    categories: data.demos.categories,
+    packages: data.demos.packages,
+    filters: {},
+};
+const jsonLd = [
+    {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Demo Website & Template',
+        description,
+        url: `${appUrl}/demo-web`,
+        inLanguage: 'id-ID',
+    },
+];
+---
+
+<PublicLayout title={title} description={description} path="/demo-web" jsonLd={jsonLd} hydrated>
+    <DemoPage client:load page={page} data={propsData} />
+</PublicLayout>

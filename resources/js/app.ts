@@ -1,5 +1,7 @@
 import '../css/app.css';
 
+import '../css/pixel-ui.css';
+
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';

@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import PixelField from '@/components/PixelField.vue';
 import CustomerPublicLayout from '@/layouts/CustomerPublicLayout.vue';
-import { router, usePage } from '@inertiajs/vue3';
+import { usePage } from '@inertiajs/vue3';
 import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, LayoutGrid, Monitor, Palette, Search, Terminal } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
@@ -56,52 +57,60 @@ const selectedPackage = ref(props.filters?.package || null);
 
 const hasActiveFilters = () => Boolean(search.value || selectedCategory.value || selectedPackage.value);
 
-const applyFilters = (page?: number) => {
-    router.get(
-        '/demo-web',
-        {
-            search: search.value || undefined,
-            category: selectedCategory.value || undefined,
-            package: selectedPackage.value || undefined,
-            page: page || 1,
-        },
-        { preserveState: true, preserveScroll: true },
-    );
-};
+const PER_PAGE = 12;
+const currentPage = ref(1);
+
+const allDemos = computed<DemoItem[]>(() => props.demos?.data || []);
+
+const filteredDemos = computed(() => {
+    const query = search.value.trim().toLowerCase();
+    return allDemos.value.filter((demo) => {
+        if (query && !demo.title.toLowerCase().includes(query) && !(demo.description || '').toLowerCase().includes(query)) {
+            return false;
+        }
+        if (selectedCategory.value && demo.category_slug !== selectedCategory.value) return false;
+        if (selectedPackage.value && !demo.packages.some((pkg) => pkg.slug === selectedPackage.value)) return false;
+        return true;
+    });
+});
+
+const total = computed(() => filteredDemos.value.length);
+const lastPage = computed(() => Math.max(1, Math.ceil(total.value / PER_PAGE)));
+const halamanAktif = computed(() => Math.min(currentPage.value, lastPage.value));
+const from = computed(() => (total.value ? (halamanAktif.value - 1) * PER_PAGE + 1 : 0));
+const to = computed(() => Math.min(halamanAktif.value * PER_PAGE, total.value));
+const pageDemos = computed(() =>
+    filteredDemos.value.slice((halamanAktif.value - 1) * PER_PAGE, halamanAktif.value * PER_PAGE),
+);
 
 const clearFilters = () => {
     search.value = '';
     selectedCategory.value = null;
     selectedPackage.value = null;
-    router.get('/demo-web', {}, { preserveState: true, preserveScroll: true });
+    currentPage.value = 1;
 };
 
-const goToPage = (url: string | null) => {
-    if (!url) return;
-    router.visit(url, { preserveState: true, preserveScroll: true });
+const goToPage = (page: number) => {
+    if (page >= 1 && page <= lastPage.value) currentPage.value = page;
 };
 
-// Debounced search
-let searchTimeout: ReturnType<typeof setTimeout> | null = null;
-watch(search, () => {
-    if (searchTimeout) clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(() => applyFilters(1), 400);
+watch([search, selectedCategory, selectedPackage], () => {
+    currentPage.value = 1;
 });
-
-watch(selectedCategory, () => applyFilters(1));
-watch(selectedPackage, () => applyFilters(1));
 
 const page = usePage();
 const companyWhatsapp = computed(() => (page.props.brandingSettings as any)?.company_whatsapp || '6281234567890');
 
-const appUrl = window.location.origin;
+const appUrl = (page.props as { app_url?: string }).app_url || (typeof window !== 'undefined' ? window.location.origin : '');
 const copiedId = ref<string | null>(null);
 const activeTab = ref<'embed' | 'api'>('embed');
 
 // Embed configurator
 const embedCategory = ref<string | null>(null);
 const embedPerPage = ref(6);
-const embedPrimary = ref(document.documentElement.style.getPropertyValue('--primary').trim() || '#0a6c4d');
+const embedPrimary = ref(
+    typeof document !== 'undefined' ? document.documentElement.style.getPropertyValue('--primary').trim() || '#0a6c4d' : '#0a6c4d',
+);
 const embedWhatsapp = ref('');
 
 const jsEmbedCode = computed(() => {
@@ -120,7 +129,7 @@ const singleEmbedIframeCode = (demo: DemoItem) =>
 const previewPage = ref(1);
 
 const previewFilteredDemos = computed(() => {
-    const all = props.demos?.data || [];
+    const all = allDemos.value;
     if (!embedCategory.value) return all;
     return all.filter((d) => d.category_slug === embedCategory.value);
 });
@@ -153,8 +162,8 @@ const copyToClipboard = async (text: string, id: string) => {
 
 /** Nomor halaman yang ditampilkan: ujung + sekitar halaman aktif. */
 const nomorHalaman = computed(() =>
-    Array.from({ length: props.demos.last_page }, (_, i) => i + 1).filter(
-        (p) => props.demos.last_page <= 7 || p === 1 || p === props.demos.last_page || Math.abs(p - props.demos.current_page) <= 1,
+    Array.from({ length: lastPage.value }, (_, i) => i + 1).filter(
+        (p) => lastPage.value <= 7 || p === 1 || p === lastPage.value || Math.abs(p - halamanAktif.value) <= 1,
     ),
 );
 
@@ -163,13 +172,21 @@ const warnaAksen = ['#0a6c4d', '#2563eb', '#059669', '#7c3aed', '#db2777', '#ea5
 
 <template>
     <CustomerPublicLayout title="Demo Website & Template">
-        <section class="kcontainer pt-16 pb-12 md:pt-20">
-            <div class="max-w-2xl">
-                <h1 class="text-4xl sm:text-5xl md:text-[3.25rem] md:leading-[1.08]">Contoh nyata, bukan tangkapan layar.</h1>
-                <p class="mt-4 text-base sm:text-lg" style="color: var(--kpub-muted);">
-                    Setiap demo bisa dibuka langsung. Kalau ada yang cocok, kami pasang versi Anda dengan nama dan isi sendiri.
-                </p>
+        <section class="kcontainer pixel-ui pt-10 pb-12 md:pt-14 md:pb-16">
+            <div class="hero-pixel kcard relative overflow-hidden">
+                <PixelField class="absolute inset-0" :cell="8" :fps="2" />
+                <div class="relative px-6 py-10 sm:px-10 sm:py-14">
+                    <div class="max-w-2xl">
+                        <h1 class="text-4xl sm:text-5xl md:text-[3.25rem] md:leading-[1.08]">Contoh nyata, bukan tangkapan layar.</h1>
+                        <p class="mt-4 text-base sm:text-lg" style="color: var(--kpub-muted);">
+                            Setiap demo bisa dibuka langsung. Kalau ada yang cocok, kami pasang versi Anda dengan nama dan isi sendiri.
+                        </p>
+                    </div>
+                </div>
             </div>
+        </section>
+
+        <section class="kcontainer pb-12">
 
             <!-- Filter: pencarian tunggal, sisanya dropdown -->
             <div class="mt-8 flex flex-col gap-3 border-y py-4 md:flex-row md:items-center" style="border-color: var(--kpub-line);">
@@ -198,15 +215,15 @@ const warnaAksen = ['#0a6c4d', '#2563eb', '#059669', '#7c3aed', '#db2777', '#ea5
                 <button v-if="hasActiveFilters()" type="button" class="kbtn kbtn-ghost !px-3" @click="clearFilters">Reset</button>
             </div>
 
-            <p v-if="demos.total > 0" class="knum mt-4 text-sm" style="color: var(--kpub-muted);">
-                Menampilkan {{ demos.from }}–{{ demos.to }} dari {{ demos.total }} demo
+            <p v-if="total > 0" class="knum mt-4 text-sm" style="color: var(--kpub-muted);">
+                Menampilkan {{ from }}–{{ to }} dari {{ total }} demo
             </p>
 
             <!-- Grid demo -->
-            <div v-if="demos.data.length > 0" class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <article v-for="demo in demos.data" :key="demo.id" class="kcard group flex flex-col overflow-hidden">
+            <div v-if="pageDemos.length > 0" class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <article v-for="demo in pageDemos" :key="demo.id" class="kcard group flex flex-col overflow-hidden">
                     <div class="aspect-video overflow-hidden" style="background-color: var(--kpub-surface);">
-                        <img v-if="demo.featured_image" :src="demo.featured_image" :alt="demo.title" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" loading="lazy" />
+                        <img v-if="demo.featured_image" :src="demo.featured_image" :alt="demo.title" width="640" height="360" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" loading="lazy" />
                         <div v-else class="flex h-full w-full items-center justify-center">
                             <Monitor class="h-8 w-8" style="color: var(--kpub-faint);" />
                         </div>
@@ -255,8 +272,8 @@ const warnaAksen = ['#0a6c4d', '#2563eb', '#059669', '#7c3aed', '#db2777', '#ea5
             </div>
 
             <!-- Paginasi -->
-            <nav v-if="demos.last_page > 1" class="mt-8 flex items-center justify-center gap-1.5" aria-label="Halaman demo">
-                <button type="button" class="kbtn kbtn-outline !px-3 !py-2" :disabled="!demos.prev_page_url" :style="!demos.prev_page_url ? 'opacity:.4' : ''" @click="goToPage(demos.prev_page_url)">
+            <nav v-if="lastPage > 1" class="mt-8 flex items-center justify-center gap-1.5" aria-label="Halaman demo">
+                <button type="button" class="kbtn kbtn-outline !px-3 !py-2" :disabled="halamanAktif <= 1" :style="halamanAktif <= 1 ? 'opacity:.4' : ''" @click="goToPage(halamanAktif - 1)">
                     <ChevronLeft class="h-4 w-4" />
                     <span class="sr-only">Sebelumnya</span>
                 </button>
@@ -266,14 +283,14 @@ const warnaAksen = ['#0a6c4d', '#2563eb', '#059669', '#7c3aed', '#db2777', '#ea5
                         type="button"
                         class="knum inline-flex min-w-9 items-center justify-center rounded-full px-3 py-2 text-sm"
                         :style="
-                            p === demos.current_page
+                            p === halamanAktif
                                 ? 'background-color: var(--kpub-ink); color: #ffffff;'
                                 : 'border: 1px solid var(--kpub-line); color: var(--kpub-ink);'
                         "
-                        @click="applyFilters(p)"
+                        @click="goToPage(p)"
                     >{{ p }}</button>
                 </template>
-                <button type="button" class="kbtn kbtn-outline !px-3 !py-2" :disabled="!demos.next_page_url" :style="!demos.next_page_url ? 'opacity:.4' : ''" @click="goToPage(demos.next_page_url)">
+                <button type="button" class="kbtn kbtn-outline !px-3 !py-2" :disabled="halamanAktif >= lastPage" :style="halamanAktif >= lastPage ? 'opacity:.4' : ''" @click="goToPage(halamanAktif + 1)">
                     <ChevronRight class="h-4 w-4" />
                     <span class="sr-only">Selanjutnya</span>
                 </button>
@@ -406,7 +423,7 @@ const warnaAksen = ['#0a6c4d', '#2563eb', '#059669', '#7c3aed', '#db2777', '#ea5
                                         style="border: 1px solid var(--kpub-line);"
                                     >
                                         <div class="aspect-video" style="background-color: var(--kpub-surface);">
-                                            <img v-if="demo.featured_image" :src="demo.featured_image" :alt="demo.title" class="h-full w-full object-cover" loading="lazy" />
+                                            <img v-if="demo.featured_image" :src="demo.featured_image" :alt="demo.title" width="640" height="360" class="h-full w-full object-cover" loading="lazy" />
                                             <div v-else class="flex h-full w-full items-center justify-center">
                                                 <Monitor class="h-6 w-6" style="color: var(--kpub-faint);" />
                                             </div>
@@ -509,6 +526,9 @@ curl "{{ appUrl }}/api/demos?package=instant"</code></pre>
 </template>
 
 <style scoped>
+.hero-pixel.kcard {
+    border-radius: 0;
+}
 .line-clamp-2 {
     display: -webkit-box;
     -webkit-line-clamp: 2;

@@ -125,6 +125,7 @@ class AiController extends CustomerBaseController
             'credit_expires_at' => $creditExpiresAt ? Carbon::parse($creditExpiresAt)->toIso8601String() : null,
             'api_key' => $apiKey,
             'endpoint' => url('/api/v1'),
+            'mcp_endpoint' => url('/api/mcp/hosting'),
             'models' => $models,
             'combos' => $combos,
             'credit_price' => $creditPrice !== null ? round($creditPrice, 2) : null,

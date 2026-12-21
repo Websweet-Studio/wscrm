@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\DomainPrice;
+use App\Models\AiCredit;
 use App\Models\HostingPlan;
 use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,8 +41,23 @@ class OrderController extends Controller
         $order->load(['orderItems.hostingPlan', 'orderItems.domainPrice', 'orderItems.servicePlan']);
         $order->orderItems->each(fn ($item) => $item->append(['display_name', 'display_spec']));
 
+        $hasHosting = $order->orderItems->contains(fn ($item) => $item->item_type === 'hosting');
+        $mcpApiKey = null;
+        if ($hasHosting) {
+            $credit = AiCredit::where('customer_id', Auth::guard('customer')->id())->first();
+            if ($credit?->api_key) {
+                try {
+                    $mcpApiKey = Crypt::decryptString($credit->api_key);
+                } catch (\Throwable $e) {
+                    $mcpApiKey = null;
+                }
+            }
+        }
+
         return Inertia::render('Orders/Show', [
             'order' => $order,
+            'mcp_endpoint' => url('/api/mcp/hosting'),
+            'mcp_api_key' => $mcpApiKey,
         ]);
     }
 

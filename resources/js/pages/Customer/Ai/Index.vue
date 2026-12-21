@@ -85,6 +85,7 @@ interface Props {
     credit_expires_at: string | null;
     api_key: string | null;
     endpoint: string;
+    mcp_endpoint: string;
     models: Model[];
     combos: Combo[];
     credit_price: number | null;
@@ -103,11 +104,13 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Token AI', href: '/customer/ai' },
 ];
 
-const csrfToken = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '';
+const csrfToken =
+    typeof document !== 'undefined' ? (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '' : '';
 
 const apiKey = ref(props.api_key);
 const showKey = ref(false);
 const copiedEndpoint = ref(false);
+const copiedMcpEndpoint = ref(false);
 const copiedKey = ref(false);
 const showRegenModal = ref(false);
 const activeTab = ref<'endpoint' | 'pricing' | 'history' | 'docs'>('pricing');
@@ -161,6 +164,12 @@ const copyEndpoint = async () => {
     await copyText(props.endpoint);
     copiedEndpoint.value = true;
     setTimeout(() => (copiedEndpoint.value = false), 1500);
+};
+
+const copyMcpEndpoint = async () => {
+    await copyText(props.mcp_endpoint);
+    copiedMcpEndpoint.value = true;
+    setTimeout(() => (copiedMcpEndpoint.value = false), 1500);
 };
 
 const copyApiKey = async () => {
@@ -685,6 +694,42 @@ const historyExportUrl = computed(() => {
     "model": "grok-4.5",
     "messages": [{"role": "user", "content": "halo"}]
   }'</code></pre>
+                            </div>
+                        </div>
+                        <!-- MCP Hosting -->
+                        <div class="mt-6 space-y-2">
+                            <div class="flex items-center justify-between gap-3">
+                                <Label class="text-xs font-medium text-muted-foreground">MCP Hosting (Agent AI)</Label>
+                                <span class="rounded bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Streamable HTTP</span>
+                            </div>
+                            <div class="space-y-3 rounded-lg border border-border/70 p-4">
+                                <p class="text-sm text-muted-foreground">
+                                    Hubungkan agent AI (Hermes, Claude Code, atau klien MCP lain) ke akun hosting Anda. Gunakan API key yang sama di atas; akses dibatasi hanya untuk akun hosting milik Anda dan bersifat hanya-baca.
+                                </p>
+                                <div class="flex items-center gap-2 rounded-lg border border-border/70 bg-muted/40 px-3 py-2.5">
+                                    <Server class="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    <code class="min-w-0 flex-1 truncate text-sm text-foreground">{{ mcp_endpoint }}</code>
+                                    <button
+                                        class="shrink-0 inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:bg-background hover:text-foreground cursor-pointer"
+                                        title="Salin endpoint MCP"
+                                        @click="copyMcpEndpoint"
+                                    >
+                                        <Check v-if="copiedMcpEndpoint" class="h-3.5 w-3.5 text-green-600" />
+                                        <Copy v-else class="h-3.5 w-3.5" />
+                                        {{ copiedMcpEndpoint ? 'Tersalin' : 'Salin' }}
+                                    </button>
+                                </div>
+                                <div class="overflow-hidden rounded-lg border border-border/70 bg-zinc-950 dark:bg-zinc-900">
+                                    <div class="flex items-center gap-1.5 border-b border-white/10 px-3 py-2">
+                                        <span class="h-2.5 w-2.5 rounded-full bg-red-500/80" />
+                                        <span class="h-2.5 w-2.5 rounded-full bg-amber-500/80" />
+                                        <span class="h-2.5 w-2.5 rounded-full bg-green-500/80" />
+                                    </div>
+                                    <pre class="overflow-x-auto p-4 text-xs leading-relaxed text-zinc-100"><code>URL      : {{ mcp_endpoint }}
+Transport: Streamable HTTP (POST JSON-RPC)
+Header   : Authorization: Bearer &lt;API_KEY&gt;
+Tools    : daftar_akun, detail_akun, daftar_paket</code></pre>
+                                </div>
                             </div>
                         </div>
                     </div>

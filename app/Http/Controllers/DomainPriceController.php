@@ -68,49 +68,59 @@ class DomainPriceController extends Controller
             'domain' => 'required|string|max:255',
         ]);
 
-        $inputDomain = $request->domain;
+        return Inertia::render('Public/Domains/Search', $this->buildPublicSearchData($request->domain, $domainService));
+    }
+
+    /**
+     * Endpoint JSON untuk pencarian domain pada halaman statis /domains/search.
+     */
+    public function publicSearchApi(Request $request, DomainAvailabilityService $domainService)
+    {
+        $request->validate([
+            'domain' => 'required|string|max:255',
+        ]);
+
+        return response()->json($this->buildPublicSearchData($request->domain, $domainService));
+    }
+
+    private function buildPublicSearchData(string $inputDomain, DomainAvailabilityService $domainService): array
+    {
         $extension = '';
         $baseDomain = $inputDomain;
 
-        // Parse domain and extension
         if (str_contains($inputDomain, '.')) {
             $parts = explode('.', $inputDomain);
             $extension = end($parts);
             $baseDomain = implode('.', array_slice($parts, 0, -1));
         }
 
-        // Get available extensions from database
         $availableExtensions = DomainPrice::where('is_active', true)
             ->orderBy('selling_price')
             ->get();
 
-        // Check domain availability using RNA API
         $availabilityResults = [];
 
         try {
             if ($extension) {
-                // Check specific domain if extension provided
                 $availabilityResults[$inputDomain] = $domainService->checkAvailability($inputDomain);
             } else {
-                // Check popular extensions for the base domain
                 $popularExtensions = ['com', 'net', 'org', 'id', 'co.id'];
                 $availabilityResults = $domainService->checkWithSuggestions($baseDomain, $popularExtensions);
             }
         } catch (\Exception $e) {
-            // Log error but continue without availability data
             \Log::error('Domain availability check failed', [
                 'domain' => $inputDomain,
                 'error' => $e->getMessage(),
             ]);
         }
 
-        return Inertia::render('Public/Domains/Search', [
+        return [
             'domain' => $baseDomain,
             'requestedDomain' => $inputDomain,
             'requestedExtension' => $extension,
             'domainPrices' => $availableExtensions,
             'availabilityResults' => $availabilityResults,
-        ]);
+        ];
     }
 
     /**

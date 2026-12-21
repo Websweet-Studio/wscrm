@@ -31,4 +31,32 @@ class AiCredit extends Model
     {
         return (int) static::where('customer_id', $customerId)->value('balance');
     }
+
+    /**
+     * Cari kredit berdasarkan API key plaintext (lookup hash, fallback key lama terenkripsi).
+     */
+    public static function findByApiKey(string $token): ?self
+    {
+        $hash = hash('sha256', $token);
+
+        $credit = static::where('api_key_hash', $hash)->first();
+        if ($credit) {
+            return $credit;
+        }
+
+        foreach (static::whereNotNull('api_key')->whereNull('api_key_hash')->get() as $legacy) {
+            try {
+                if (hash_equals(\Illuminate\Support\Facades\Crypt::decryptString($legacy->api_key), $token)) {
+                    // Backfill hash utk lookup cepat berikutnya.
+                    $legacy->update(['api_key_hash' => $hash]);
+
+                    return $legacy;
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        return null;
+    }
 }

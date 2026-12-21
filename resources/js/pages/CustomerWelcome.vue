@@ -144,23 +144,28 @@ const waUrl = computed(() => {
 </script>
 
 <template>
-    <CustomerPublicLayout title="Hosting, Domain & Website untuk Bisnis Anda">
+    <CustomerPublicLayout title="Hosting, Domain & Website untuk Bisnis Anda" description="Hosting dan domain dengan harga tertera di muka, plus jasa pembuatan website sampai online. Semua bisa dipesan lewat WhatsApp.">
+        <div class="pixel-ui home-page">
         <!-- Hero: satu klaim, satu pasang aksi; animasi piksel di belakangnya -->
-        <section class="relative overflow-hidden">
-            <PixelField class="absolute inset-0" />
-            <div class="kcontainer relative pt-20 pb-14 sm:pt-24 md:pt-28 md:pb-20">
-                <h1 class="mx-auto max-w-3xl text-center text-4xl sm:text-5xl md:text-[3.5rem] md:leading-[1.08]">
-                    Website bisnis Anda, dari domain sampai online.
-                </h1>
-                <p class="mx-auto mt-5 max-w-xl text-center text-base sm:text-lg" style="color: var(--kpub-muted);">
-                    Hosting dan domain dengan harga tertera di muka, plus jasa pembuatan website kalau Anda tidak mau repot. Semua bisa dipesan lewat WhatsApp.
-                </p>
-                <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                    <Link href="/hosting" class="kbtn kbtn-primary w-full sm:w-auto">
-                        Lihat paket hosting
-                        <ArrowRight class="h-4 w-4" />
-                    </Link>
-                    <Link href="/domains" class="kbtn kbtn-outline w-full sm:w-auto">Cek harga domain</Link>
+        <section class="kcontainer pixel-ui pt-10 pb-12 md:pt-14 md:pb-16">
+            <div class="kcard relative overflow-hidden">
+                <PixelField class="absolute inset-0" :cell="8" :fps="2" />
+                <div class="relative px-6 py-10 sm:px-10 sm:py-14">
+                    <div class="max-w-2xl">
+                        <h1 class="text-4xl sm:text-5xl md:text-[3.25rem] md:leading-[1.08]">
+                            Hosting dan domain untuk website bisnis Anda, dari nol sampai online.
+                        </h1>
+                        <p class="mt-4 text-base sm:text-lg" style="color: var(--kpub-muted);">
+                            Hosting dan domain dengan harga tertera di muka, plus jasa pembuatan website kalau Anda tidak mau repot. Semua bisa dipesan lewat WhatsApp.
+                        </p>
+                    </div>
+                    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+                        <Link href="/hosting" class="kbtn kbtn-primary">
+                            Lihat paket hosting
+                            <ArrowRight class="h-4 w-4" />
+                        </Link>
+                        <Link href="/domains" class="kbtn kbtn-outline">Cek harga domain</Link>
+                    </div>
                 </div>
             </div>
         </section>
@@ -285,7 +290,7 @@ const waUrl = computed(() => {
 
         <!-- CTA penutup: satu panel gelap -->
         <section class="kcontainer py-16 md:py-24">
-            <div class="overflow-hidden rounded-[25px] px-6 py-12 sm:px-12 sm:py-16" style="background-color: var(--kpub-deep);">
+            <div class="kpanel-pixel overflow-hidden px-6 py-12 sm:px-12 sm:py-16" style="background-color: var(--kpub-deep);">
                 <div class="max-w-xl">
                     <h2 class="text-3xl sm:text-4xl" style="color: #ffffff;">Mulai dari domain, atau tanya dulu juga boleh.</h2>
                     <p class="mt-4 text-sm sm:text-base" style="color: var(--kpub-deep-ink);">
@@ -294,10 +299,47 @@ const waUrl = computed(() => {
                     </p>
                     <div class="mt-8 flex flex-col gap-3 sm:flex-row">
                         <Link href="/domains" class="kbtn" style="background-color: #ffffff; color: var(--kpub-deep);">Cari domain sekarang</Link>
-                        <a :href="waUrl" target="_blank" rel="noopener noreferrer" class="kbtn" style="border: 1px solid rgba(255, 255, 255, 0.28); color: #ffffff;">Chat WhatsApp</a>
+                        <a :href="waUrl" target="_blank" rel="noopener noreferrer" class="kbtn kbtn-deep-pixel">Chat WhatsApp</a>
                     </div>
                 </div>
             </div>
         </section>
+        </div>
     </CustomerPublicLayout>
 </template>
+
+<style scoped>
+.home-page h1,
+.home-page h2,
+.home-page h3 {
+    font-family: var(--kpub-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+}
+
+.home-page .kcard,
+.home-page .kfield {
+    border-radius: 0;
+}
+
+.home-page .kbtn {
+    border-radius: 0;
+    clip-path: polygon(
+        0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
+        calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+        100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+        8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)
+    );
+}
+
+.home-page .kpanel-pixel {
+    border-radius: 0;
+    clip-path: polygon(
+        0 16px, 8px 16px, 8px 8px, 16px 8px, 16px 0,
+        calc(100% - 16px) 0, calc(100% - 16px) 8px, calc(100% - 8px) 8px, calc(100% - 8px) 16px, 100% 16px,
+        100% calc(100% - 16px), calc(100% - 8px) calc(100% - 16px), calc(100% - 8px) calc(100% - 8px), calc(100% - 16px) calc(100% - 8px), calc(100% - 16px) 100%,
+        16px 100%, 16px calc(100% - 8px), 8px calc(100% - 8px), 8px calc(100% - 16px), 0 calc(100% - 16px)
+    );
+}
+</style>

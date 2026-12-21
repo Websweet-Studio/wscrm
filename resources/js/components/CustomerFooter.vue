@@ -30,13 +30,8 @@ const akun = [
         <div class="kcontainer py-14">
             <div class="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <img v-if="appLogo" :src="appLogo" :alt="appName" class="h-8 w-8 object-contain" />
-                        <span class="kdisplay text-lg">{{ appName }}</span>
-                    </div>
-                    <p class="mt-3 max-w-xs text-sm" style="color: var(--kpub-muted);">
-                        Hosting, domain, dan pembuatan website untuk bisnis di Indonesia.
-                    </p>
+                    <img v-if="appLogo" :src="appLogo" :alt="appName" width="90" height="90" class="block h-auto w-auto max-w-full object-contain" />
+                    <span v-else class="kdisplay text-lg">{{ appName }}</span>
                 </div>
 
                 <nav aria-label="Layanan">

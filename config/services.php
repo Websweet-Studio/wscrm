@@ -89,4 +89,14 @@ return [
         'jam' => env('WSD_SHIELD_JAM', 24),
     ],
 
+    /*
+    | MCP hosting Sweet (mcp.sweet.web.id) — gateway pelanggan di WSCRM.
+    | Token global hanya disimpan server-side; pelanggan memakai API key AI masing-masing.
+    */
+    'sweet_mcp' => [
+        'url' => env('SWEET_MCP_URL', 'https://mcp.sweet.web.id/mcp'),
+        'token' => env('SWEET_MCP_TOKEN'),
+        'timeout' => env('SWEET_MCP_TIMEOUT', 45),
+    ],
+
 ];

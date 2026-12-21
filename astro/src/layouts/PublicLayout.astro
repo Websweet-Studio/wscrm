@@ -1,0 +1,87 @@
+---
+import '../styles/public.css';
+import data from '../data/public.json';
+import {
+    absoluteUrl,
+    brandName,
+    cleanSchema,
+    fullDocumentTitle,
+    organizationSchema,
+    seoMetaDescription,
+    seoMetaTitle,
+} from '../lib/seo';
+
+interface Props {
+    title: string;
+    description: string;
+    path: string;
+    ogType?: 'website' | 'article';
+    ogImage?: string | null;
+    robots?: string;
+    jsonLd?: Record<string, any>[];
+    hydrated?: boolean;
+}
+
+const { title, description, path, ogType = 'website', ogImage, robots, jsonLd = [], hydrated = false } = Astro.props;
+
+const branding = data.branding as Record<string, any>;
+const appUrl = data.app_url.replace(/\/$/, '');
+const brand = brandName(branding);
+const metaTitle = seoMetaTitle(title, brand);
+const documentTitle = fullDocumentTitle(title, brand);
+const metaDescription = seoMetaDescription(description);
+const canonical = path === '/' ? `${appUrl}/` : `${appUrl}${path}`;
+const image = ogImage ? absoluteUrl(ogImage, appUrl) : `${appUrl}/og-default.png`;
+const favicon = branding.app_favicon || '/1.png';
+
+const cssVarDeclarations = Object.entries(data.css_variables as Record<string, string>)
+    .map(([key, value]) => `${key}:${value};`)
+    .join('');
+const cssVarsCss = `:root{${cssVarDeclarations}}`;
+
+const brandingJson = JSON.stringify(branding).replace(/</g, '\\u003c');
+const ldJson = JSON.stringify(cleanSchema([organizationSchema(branding, appUrl), ...jsonLd])).replace(/</g, '\\u003c');
+---
+
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{documentTitle}</title>
+        <meta name="description" content={metaDescription} />
+        <link rel="canonical" href={canonical} />
+        {robots && <meta name="robots" content={robots} />}
+
+        <meta property="og:site_name" content={brand} />
+        <meta property="og:title" content={metaTitle || brand} />
+        <meta property="og:description" content={metaDescription} />
+        <meta property="og:type" content={ogType} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:image" content={image} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content={image} />
+
+        <link rel="icon" href={favicon} sizes="any" />
+        <link rel="icon" href={favicon} type="image/png" />
+        <link rel="apple-touch-icon" href={favicon} />
+        <link rel="alternate" type="application/rss+xml" title="RSS Blog" href={`${appUrl}/blog/feed`} />
+
+        <meta name="google-site-verification" content="EmlY0KJCr2wujPIPSTbzkJ1oOSbAnhpsNLj3lumHuOw" />
+        <meta name="google-site-verification" content="arAUBm8-1lero-eKbXzU-oNIGpSpvuEWEOqHiaCw2bs" />
+
+        <link rel="preload" href="/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/fonts/funnel-display-latin.woff2" as="font" type="font/woff2" crossorigin />
+
+        <style is:inline set:html={cssVarsCss}></style>
+        <script is:inline set:html={`window.brandingSettings = ${brandingJson};`}></script>
+        <script type="application/ld+json" is:inline set:html={ldJson}></script>
+    </head>
+    <body data-hydrated-page={hydrated ? 'true' : undefined}>
+        <slot />
+
+        <script>
+            import '../../../resources/js/public.ts';
+        </script>
+    </body>
+</html>

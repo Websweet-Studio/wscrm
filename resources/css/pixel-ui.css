@@ -1,0 +1,181 @@
+/* Font publik di-host sendiri: tanpa request CSS pihak ketiga, font-display swap. */
+@font-face {
+    font-family: 'Funnel Display';
+    font-style: normal;
+    font-weight: 300 800;
+    font-display: swap;
+    src: url('/fonts/funnel-display-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Funnel Display';
+    font-style: normal;
+    font-weight: 300 800;
+    font-display: swap;
+    src: url('/fonts/funnel-display-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: 'Instrument Sans';
+    font-style: normal;
+    font-weight: 400 700;
+    font-stretch: 100%;
+    font-display: swap;
+    src: url('/fonts/instrument-sans-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Instrument Sans';
+    font-style: normal;
+    font-weight: 400 700;
+    font-stretch: 100%;
+    font-display: swap;
+    src: url('/fonts/instrument-sans-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+
+/*
+  Gaya pixel bersama untuk halaman admin dan customer. Semua aturan di-scope
+  ke `.pixel-ui` supaya halaman publik (yang memakai `.kpub`) tidak berubah.
+  Token warna sama dengan tampilan pixel halaman depan.
+*/
+.pixel-ui {
+    --kpub-bg: #ffffff;
+    --kpub-surface: #f7f8f7;
+    --kpub-ink: #0d1210;
+    --kpub-muted: #5b6661;
+    --kpub-faint: #8b948f;
+    --kpub-line: #e6e8e6;
+    --kpub-line-strong: #d3d9d5;
+    --kpub-card: #ffffff;
+    --kpub-green: #0a6c4d;
+    --kpub-green-hover: #085839;
+    --kpub-green-ink: #ffffff;
+    --kpub-green-soft: #edf5f1;
+    --kpub-deep: #0c2a1f;
+    --kpub-deep-ink: #e7efeb;
+    --kpub-amber: #96530a;
+    --kpub-display: 'Funnel Display', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --kpub-body: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+
+    background-color: var(--kpub-bg);
+    color: var(--kpub-ink);
+    font-family: var(--kpub-body);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+
+.pixel-ui h1,
+.pixel-ui h2,
+.pixel-ui h3,
+.pixel-ui h4 {
+    font-family: var(--kpub-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+}
+
+.pixel-ui .knum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+}
+
+.pixel-ui .kcard {
+    background-color: var(--kpub-card);
+    border: 1px solid var(--kpub-line);
+    border-radius: 0;
+}
+
+.pixel-ui .kbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0;
+    clip-path: polygon(
+        0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
+        calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+        100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+        8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)
+    );
+    padding: 0.65rem 1.25rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.2;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.pixel-ui .kbtn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.pixel-ui .kbtn-primary {
+    background-color: var(--kpub-green);
+    color: var(--kpub-green-ink);
+}
+
+.pixel-ui .kbtn-primary:hover:not(:disabled) {
+    background-color: var(--kpub-green-hover);
+}
+
+.pixel-ui .kbtn-outline {
+    border: 1px solid transparent;
+    background-color: var(--kpub-surface);
+    color: var(--kpub-ink);
+}
+
+.pixel-ui .kbtn-outline:hover:not(:disabled) {
+    background-color: var(--kpub-green-soft);
+}
+
+.pixel-ui .kbtn:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 3px var(--kpub-green);
+}
+
+.pixel-ui .kpanel-pixel {
+    border-radius: 0;
+    clip-path: polygon(
+        0 16px, 8px 16px, 8px 8px, 16px 8px, 16px 0,
+        calc(100% - 16px) 0, calc(100% - 16px) 8px, calc(100% - 8px) 8px, calc(100% - 8px) 16px, 100% 16px,
+        100% calc(100% - 16px), calc(100% - 8px) calc(100% - 16px), calc(100% - 8px) calc(100% - 8px), calc(100% - 16px) calc(100% - 8px), calc(100% - 16px) 100%,
+        16px 100%, 16px calc(100% - 8px), 8px calc(100% - 8px), 8px calc(100% - 16px), 0 calc(100% - 16px)
+    );
+}
+
+.pixel-ui .kfield {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--kpub-line-strong);
+    border-radius: 0;
+    background-color: #ffffff;
+    padding: 0.7rem 1.15rem;
+    font-size: 0.9375rem;
+    color: var(--kpub-ink);
+    outline: none;
+}
+
+.pixel-ui .kfield::placeholder {
+    color: var(--kpub-faint);
+}
+
+.pixel-ui .kfield:focus-visible {
+    border-color: var(--kpub-green);
+    box-shadow: 0 0 0 3px var(--kpub-green-soft);
+    outline: none;
+}
+
+.pixel-ui label {
+    display: block;
+}
+
+.pixel-ui :focus-visible {
+    outline-color: var(--kpub-green);
+}

@@ -8,6 +8,7 @@ use App\Models\Task;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -100,7 +101,10 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'brandingSettings' => BrandingSetting::getAllActive()->pluck('value', 'key'),
-            'quote' => ['message' => trim($message), 'author' => trim($author)],
+            'app_url' => rtrim(config('app.url'), '/'),
+            // Meta server-side untuk crawler yang tidak menjalankan JS (OG/WhatsApp).
+            // View::share supaya variabel $seo juga tersedia di app.blade.php.
+            'seo' => tap($this->seoFor($request), fn ($seo) => \Illuminate\Support\Facades\View::share('seo', $seo)),
             'auth' => [
                 'user' => $request->user(), // Admin user (web guard)
                 'customer' => $request->user('customer'), // Customer user (customer guard)
@@ -116,5 +120,92 @@ class HandleInertiaRequests extends Middleware
                 'tool_result' => $request->session()->get('tool_result'),
             ],
         ];
+    }
+
+    /**
+     * Meta deskriptif untuk tag head server-side pada halaman publik.
+     *
+     * Panjang dijaga: judul final (dengan " - {brand}") maks 60 karakter,
+     * deskripsi maks 160 karakter. Artikel memakai meta_title/meta_description
+     * dari admin bila diisi.
+     *
+     * @return array<string, string|null>
+     */
+    private function seoFor(Request $request): array
+    {
+        $brand = BrandingSetting::getValue('app_name') ?: config('app.name');
+        $defaultImage = url('/og-default.png');
+
+        $seo = ['title' => null, 'description' => null, 'ogType' => 'website', 'image' => $defaultImage, 'robots' => null];
+
+        switch ($request->route()?->getName()) {
+            case 'home':
+                $seo['title'] = 'Hosting, Domain & Website untuk Bisnis Anda';
+                $seo['description'] = 'Hosting dan domain dengan harga tertera di muka, plus jasa pembuatan website sampai online. Semua bisa dipesan lewat WhatsApp.';
+                break;
+            case 'public.hosting.index':
+                $seo['title'] = 'Paket Shared Hosting & VPS Profesional';
+                $seo['description'] = 'Harga hosting dan VPS per tahun dengan SSL, backup harian, dan panel kontrol. Naik kelas kapan saja tanpa pindah server.';
+                break;
+            case 'public.domains.index':
+                $seo['title'] = 'Registrasi Domain & Cek Harga';
+                $seo['description'] = 'Harga registrasi, transfer, dan perpanjangan domain per tahun, transparan. Cek ketersediaan nama domain Anda langsung di sini.';
+                break;
+            case 'public.demos.index':
+                $seo['title'] = 'Demo Website & Template';
+                $seo['description'] = 'Contoh website yang sudah jadi untuk UMKM, sekolah, properti, dan lainnya. Bisa dibuka langsung di browser, bukan tangkapan layar.';
+                break;
+            case 'blog.index':
+                $seo['title'] = 'Blog Hosting, Domain & Website untuk Pemilik Usaha';
+                $seo['description'] = 'Panduan teknis hosting, domain, dan website untuk pemilik usaha: cara memilih layanan, harga wajar, dan tips praktis dari tim WebSweetStudio.';
+                break;
+            case 'blog.show':
+                $post = $request->route('blogPost');
+                if ($post) {
+                    $meta = is_array($post->meta_data ?? null) ? $post->meta_data : [];
+                    $seo['title'] = trim((string) ($meta['meta_title'] ?? '')) ?: $post->title;
+                    $seo['description'] = trim((string) ($meta['meta_description'] ?? '')) ?: ($post->excerpt ?: $post->title);
+                    $seo['ogType'] = 'article';
+                    $seo['image'] = $post->featured_image_url ?: $defaultImage;
+                }
+                break;
+            case 'blog.category':
+                $category = $request->route('category');
+                if ($category) {
+                    $seo['title'] = $category->name.' - Blog';
+                    $description = trim((string) $category->description);
+                    if (mb_strlen($description) < 120) {
+                        $description = ($description === '' ? '' : rtrim($description, '.').'. ')
+                            .'Kumpulan artikel praktis seputar '.mb_strtolower($category->name)
+                            .' untuk pemilik usaha yang ingin website-nya online dan terawat.';
+                    }
+                    $seo['description'] = $description;
+                }
+                break;
+        }
+
+        // Judul final = judul halaman + " - {brand}" (ditambahkan titleCallback Inertia).
+        if ($seo['title']) {
+            $max = max(20, 60 - mb_strlen(' - '.$brand));
+            $seo['title'] = Str::limit($seo['title'], $max, '', true);
+        }
+        if ($seo['description']) {
+            $seo['description'] = Str::limit($seo['description'], 160, '', true);
+        }
+
+        // Halaman auth/form internal tidak perlu masuk indeks: tipis dan duplikatif.
+        if (in_array($request->route()?->getName(), [
+            'login',
+            'register',
+            'customer.register',
+            'password.request',
+            'password.reset',
+            'password.confirm',
+            'verification.notice',
+        ], true)) {
+            $seo['robots'] = 'noindex, follow';
+        }
+
+        return $seo;
     }
 }

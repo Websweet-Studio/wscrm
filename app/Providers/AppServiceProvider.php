@@ -3,9 +3,12 @@
 namespace App\Providers;
 
 use App\Models\BrandingSetting;
+use App\Models\BlogCategory;
+use App\Models\BlogPost;
 use App\Models\Invoice;
 use App\Observers\InvoiceObserver;
 use Illuminate\Support\ServiceProvider;
+use App\Observers\BlogContentObserver;
 use Inertia\Inertia;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,6 +28,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Kredit AI otomatis saat invoice topup lunas
         Invoice::observe(InvoiceObserver::class);
+
+        // Build ulang halaman publik static saat artikel/kategori blog berubah.
+        BlogPost::observe(BlogContentObserver::class);
+        BlogCategory::observe(BlogContentObserver::class);
 
         // Share branding settings with all Inertia views
         Inertia::share('brandingSettings', function () {

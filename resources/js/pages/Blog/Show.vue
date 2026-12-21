@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import CustomerPublicLayout from '@/layouts/CustomerPublicLayout.vue';
+import PixelField from '@/components/PixelField.vue';
 import { Link } from '@inertiajs/vue3';
+import { formatDate as formatDateShared } from '@/lib/utils';
 import { Calendar, Check, Clock, Copy, Facebook, Linkedin, Twitter } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 interface BlogCategory {
     id: number;
@@ -15,7 +17,6 @@ interface BlogCategory {
 interface Penulis {
     id: number;
     name: string;
-    email: string;
 }
 
 interface BlogPost {
@@ -33,6 +34,7 @@ interface BlogPost {
     views_count: number;
     likes_count: number;
     published_at?: string;
+    updated_at?: string;
     formatted_date?: string;
     reading_time: string;
     created_at: string;
@@ -48,8 +50,14 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const formatDate = (dateString: string) =>
-    new Date(dateString).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+const formatDate = (dateString: string) => formatDateShared(dateString, 'long');
+
+const updatedLabel = computed(() => {
+    const published = props.post.published_at || props.post.created_at;
+    const updated = props.post.updated_at;
+    if (!updated) return null;
+    return new Date(updated).getTime() - new Date(published).getTime() > 86400000 ? formatDate(updated) : null;
+});
 
 const getTypeText = (type: string) => {
     switch (type) {
@@ -90,35 +98,59 @@ const copyLink = async () => {
 </script>
 
 <template>
-    <CustomerPublicLayout :title="`${post.title} - Blog WebSweetStudio`">
-        <article class="kcontainer pt-12 pb-16 md:pt-16 md:pb-24">
-            <nav class="text-sm" style="color: var(--kpub-muted);" aria-label="Remah roti">
-                <Link href="/blog" class="transition-colors hover:opacity-70">Blog</Link>
-                <span aria-hidden="true"> / </span>
-                <span>{{ post.category.name }}</span>
-            </nav>
+    <CustomerPublicLayout>
+        <section class="kcontainer pixel-ui pt-10 pb-12 md:pt-14 md:pb-16">
+            <div class="hero-pixel kcard relative overflow-hidden">
+                <PixelField class="absolute inset-0" :cell="8" :fps="2" />
+                <div class="relative px-6 py-10 sm:px-10 sm:py-14">
+                    <nav class="flex flex-wrap items-center gap-1.5 text-sm" style="color: var(--kpub-muted);" aria-label="Remah roti">
+                        <Link href="/" class="transition-colors hover:opacity-70">Beranda</Link>
+                        <span aria-hidden="true">/</span>
+                        <Link href="/blog" class="transition-colors hover:opacity-70">Blog</Link>
+                        <span aria-hidden="true">/</span>
+                        <Link :href="`/blog/category/${post.category.slug}`" class="transition-colors hover:opacity-70">{{ post.category.name }}</Link>
+                    </nav>
 
-            <header class="mt-6 max-w-3xl">
-                <div class="knum flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style="color: var(--kpub-muted);">
-                    <span class="rounded-full px-2 py-0.5" style="background-color: var(--kpub-green-soft); color: var(--kpub-green);">{{ getTypeText(post.type) }}</span>
-                    <span>{{ post.author.name }}</span>
-                    <span>{{ post.formatted_date || formatDate(post.created_at) }}</span>
-                    <span>{{ post.reading_time }}</span>
+                    <header class="mt-6 max-w-2xl">
+                        <div class="knum flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style="color: var(--kpub-muted);">
+                            <span class="rounded-full px-2 py-0.5" style="background-color: var(--kpub-green-soft); color: var(--kpub-green);">{{ getTypeText(post.type) }}</span>
+                            <span>{{ post.author.name }}</span>
+                            <time :datetime="post.published_at || post.created_at">{{ formatDate(post.published_at || post.created_at) }}</time>
+                            <span v-if="updatedLabel">Diperbarui <time :datetime="post.updated_at">{{ updatedLabel }}</time></span>
+                            <span>{{ post.reading_time }}</span>
+                        </div>
+                        <h1 class="mt-4 text-4xl sm:text-5xl md:text-[3.25rem] md:leading-[1.08]">{{ post.title }}</h1>
+                        <p v-if="post.excerpt" class="mt-4 text-base sm:text-lg" style="color: var(--kpub-muted);">{{ post.excerpt }}</p>
+                    </header>
                 </div>
-                <h1 class="mt-4 text-3xl sm:text-4xl md:text-[2.75rem] md:leading-[1.12]">{{ post.title }}</h1>
-                <p v-if="post.excerpt" class="mt-4 text-lg" style="color: var(--kpub-muted);">{{ post.excerpt }}</p>
-            </header>
-        </article>
+            </div>
+        </section>
 
         <div class="kcontainer pb-16 md:pb-24">
             <div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_280px]">
                 <div class="min-w-0">
                     <figure v-if="post.featured_image" class="kcard overflow-hidden">
-                        <img :src="post.featured_image_url" :alt="post.title" class="aspect-[16/9] w-full object-cover" />
+                        <img :src="post.featured_image_url" :alt="post.title" width="1200" height="675" class="aspect-[16/9] w-full object-cover" />
                     </figure>
 
                     <!-- Isi artikel disimpan sebagai HTML dari editor admin -->
                     <div class="kprose mt-10" v-html="post.content" />
+
+                    <div class="kcard mt-10 flex flex-col gap-3 p-5 sm:flex-row sm:items-start">
+                        <div class="knum flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm" style="background-color: var(--kpub-green-soft); color: var(--kpub-green);">
+                            {{ post.author.name.charAt(0) }}
+                        </div>
+                        <div>
+                            <div class="text-sm font-medium">{{ post.author.name }}</div>
+                            <div class="knum text-xs" style="color: var(--kpub-muted);">Penulis di WebSweetStudio</div>
+                            <p class="mt-2 text-sm leading-relaxed" style="color: var(--kpub-muted);">
+                                Menulis panduan praktis seputar hosting, domain, dan website untuk pemilik usaha di Indonesia.
+                                Butuh layanan? Lihat <Link href="/hosting" class="underline underline-offset-2">paket hosting</Link>,
+                                <Link href="/domains" class="underline underline-offset-2">harga domain</Link>, atau
+                                <Link href="/demo-web" class="underline underline-offset-2">contoh website</Link>.
+                            </p>
+                        </div>
+                    </div>
 
                     <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-6" style="border-color: var(--kpub-line);">
                         <div class="knum text-xs" style="color: var(--kpub-muted);">
@@ -126,16 +158,16 @@ const copyLink = async () => {
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="text-xs" style="color: var(--kpub-muted);">Bagikan</span>
-                            <button type="button" class="kbtn kbtn-outline !px-3 !py-2" aria-label="Bagikan ke Facebook" @click="sharePost('facebook')">
+                            <button type="button" class="kbtn kbtn-outline !px-3 !py-2" aria-label="Bagikan ke Facebook" data-share-platform="facebook" @click="sharePost('facebook')">
                                 <Facebook class="h-4 w-4" />
                             </button>
-                            <button type="button" class="kbtn kbtn-outline !px-3 !py-2" aria-label="Bagikan ke X" @click="sharePost('twitter')">
+                            <button type="button" class="kbtn kbtn-outline !px-3 !py-2" aria-label="Bagikan ke X" data-share-platform="twitter" @click="sharePost('twitter')">
                                 <Twitter class="h-4 w-4" />
                             </button>
-                            <button type="button" class="kbtn kbtn-outline !px-3 !py-2" aria-label="Bagikan ke LinkedIn" @click="sharePost('linkedin')">
+                            <button type="button" class="kbtn kbtn-outline !px-3 !py-2" aria-label="Bagikan ke LinkedIn" data-share-platform="linkedin" @click="sharePost('linkedin')">
                                 <Linkedin class="h-4 w-4" />
                             </button>
-                            <button type="button" class="kbtn kbtn-outline !px-3 !py-2" aria-label="Salin tautan" @click="copyLink">
+                            <button type="button" class="kbtn kbtn-outline !px-3 !py-2" aria-label="Salin tautan" data-public-copy @click="copyLink">
                                 <Check v-if="tautanTersalin" class="h-4 w-4" style="color: var(--kpub-green);" />
                                 <Copy v-else class="h-4 w-4" />
                             </button>
@@ -180,8 +212,13 @@ const copyLink = async () => {
                     </div>
 
                     <div class="kcard p-5">
-                        <h2 class="text-base">Butuh hosting untuk artikel ini?</h2>
-                        <p class="mt-2 text-sm" style="color: var(--kpub-muted);">Pindahkan website Anda ke server kami, atau mulai dari paket termurah.</p>
+                        <h2 class="text-base">Butuh layanan untuk website Anda?</h2>
+                        <p class="mt-2 text-sm" style="color: var(--kpub-muted);">Mulai dari paket hosting, daftar domain, sampai contoh website yang sudah jadi.</p>
+                        <ul class="mt-4 space-y-2 text-sm">
+                            <li><Link href="/hosting" class="underline-offset-2 hover:underline">Paket hosting &amp; VPS</Link></li>
+                            <li><Link href="/domains" class="underline-offset-2 hover:underline">Cek harga domain</Link></li>
+                            <li><Link href="/demo-web" class="underline-offset-2 hover:underline">Lihat demo website</Link></li>
+                        </ul>
                         <Link href="/hosting" class="kbtn kbtn-primary mt-4 w-full">Lihat paket hosting</Link>
                     </div>
 
@@ -196,6 +233,10 @@ const copyLink = async () => {
 </template>
 
 <style scoped>
+.hero-pixel.kcard {
+    border-radius: 0;
+}
+
 .line-clamp-2 {
     display: -webkit-box;
     -webkit-line-clamp: 2;

@@ -11,6 +11,7 @@
                 const appearance = '{{ $appearance ?? "system" }}';
 
                 if (appearance === 'system') {
+
                     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
                     if (prefersDark) {
@@ -20,7 +21,156 @@
             })();
         </script>
 
-        <title inertia>{{ $brandingSettings['app_name'] ?? config('app.name', 'WSCRM') }}</title>
+        @php($seo = $seo ?? [])
+        @if(!empty($seo['description']))
+            <meta name="description" content="{{ $seo['description'] }}">
+            <meta property="og:site_name" content="{{ $brandingSettings['app_name'] ?? config('app.name', 'WSCRM') }}">
+            <meta property="og:title" content="{{ $seo['title'] ?? $brandingSettings['app_name'] ?? config('app.name', 'WSCRM') }}">
+            <meta property="og:description" content="{{ $seo['description'] }}">
+            <meta property="og:type" content="{{ $seo['ogType'] ?? 'website' }}">
+            <meta property="og:url" content="{{ url()->current() }}">
+            @if(!empty($seo['image']))
+                <meta property="og:image" content="{{ $seo['image'] }}">
+                <meta name="twitter:image" content="{{ $seo['image'] }}">
+            @endif
+            <meta name="twitter:card" content="summary_large_image">
+            <link rel="canonical" href="{{ url()->current() }}">
+        @endif
+        @if(!empty($seo['robots']))
+            <meta name="robots" content="{{ $seo['robots'] }}">
+        @endif
+
+        <?php
+            // Structured data dasar: Organization di semua halaman, Article + BreadcrumbList
+            // di artikel, WebSite di beranda. Digenerate server-side agar tidak bergantung JS.
+            $__base = rtrim(config('app.url'), '/');
+            $__brand = $brandingSettings['app_name'] ?? config('app.name', 'WSCRM');
+            $__logo = !empty($brandingSettings['app_logo']) ? url($brandingSettings['app_logo']) : url('/1.png');
+            $__canonical = url()->current();
+            $__phone = preg_replace('/[^0-9+]/', '', (string) ($brandingSettings['company_phone'] ?? ''));
+            if (str_starts_with($__phone, '0')) {
+                $__phone = '+62'.substr($__phone, 1);
+            }
+            $__ld = [[
+                '@context' => 'https://schema.org',
+                '@type' => 'Organization',
+                'name' => $__brand,
+                'url' => $__base.'/',
+                'logo' => $__logo,
+                'contactPoint' => $__phone ? [
+                    '@type' => 'ContactPoint',
+                    'telephone' => $__phone,
+                    'contactType' => 'customer service',
+                    'areaServed' => 'ID',
+                    'availableLanguage' => 'id',
+                ] : null,
+            ]];
+
+            if (($seo['ogType'] ?? null) === 'article' && !empty($page['props']['post'])) {
+                $__post = $page['props']['post'];
+                $__ld[] = [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'Article',
+                    'headline' => $__post['title'] ?? ($seo['title'] ?? null),
+                    'description' => $seo['description'] ?? null,
+                    'image' => $__post['featured_image_url'] ?? ($seo['image'] ?? null),
+                    'datePublished' => $__post['published_at'] ?? null,
+                    'dateModified' => $__post['updated_at'] ?? ($__post['published_at'] ?? null),
+                    'author' => [
+                        '@type' => 'Person',
+                        'name' => $__post['author']['name'] ?? $__brand,
+                    ],
+                    'publisher' => [
+                        '@type' => 'Organization',
+                        'name' => $__brand,
+                        'logo' => ['@type' => 'ImageObject', 'url' => $__logo],
+                    ],
+                    'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $__canonical],
+                    'articleSection' => $__post['category']['name'] ?? null,
+                    'inLanguage' => 'id-ID',
+                ];
+
+                $__crumbs = [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Beranda', 'item' => $__base.'/'],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blog', 'item' => $__base.'/blog'],
+                ];
+                if (!empty($__post['category']['slug'])) {
+                    $__crumbs[] = [
+                        '@type' => 'ListItem',
+                        'position' => 3,
+                        'name' => $__post['category']['name'] ?? null,
+                        'item' => $__base.'/blog/category/'.$__post['category']['slug'],
+                    ];
+                }
+                $__crumbs[] = [
+                    '@type' => 'ListItem',
+                    'position' => count($__crumbs) + 1,
+                    'name' => $__post['title'] ?? ($seo['title'] ?? null),
+                    'item' => $__canonical,
+                ];
+                $__ld[] = [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'BreadcrumbList',
+                    'itemListElement' => $__crumbs,
+                ];
+            } elseif (request()->routeIs('home')) {
+                $__ld[] = [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'WebSite',
+                    'name' => $__brand,
+                    'url' => $__base.'/',
+                    'inLanguage' => 'id-ID',
+                ];
+            } elseif (request()->routeIs('blog.category') && !empty($page['props']['category'])) {
+                $__cat = $page['props']['category'];
+                $__ld[] = [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'CollectionPage',
+                    'name' => $__cat['name'] ?? ($seo['title'] ?? null),
+                    'description' => $seo['description'] ?? null,
+                    'url' => $__canonical,
+                    'inLanguage' => 'id-ID',
+                    'isPartOf' => [
+                        '@type' => 'Blog',
+                        'name' => 'Blog '.$__brand,
+                        'url' => $__base.'/blog',
+                    ],
+                ];
+                $__ld[] = [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'BreadcrumbList',
+                    'itemListElement' => [
+                        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Beranda', 'item' => $__base.'/'],
+                        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blog', 'item' => $__base.'/blog'],
+                        ['@type' => 'ListItem', 'position' => 3, 'name' => $__cat['name'] ?? null, 'item' => $__canonical],
+                    ],
+                ];
+            }
+
+            $__clean = function ($value) use (&$__clean) {
+                if (!is_array($value)) {
+                    return $value;
+                }
+                $out = [];
+                foreach ($value as $key => $item) {
+                    if ($item === null) {
+                        continue;
+                    }
+                    $out[$key] = $__clean($item);
+                }
+                return $out;
+            };
+            $__ld = array_values(array_map($__clean, $__ld));
+        ?>
+        <script type="application/ld+json">@json($__ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG)</script>
+        <link rel="alternate" type="application/rss+xml" title="RSS Blog" href="{{ url('/blog/feed') }}">
+
+        {{-- Dispatched lebih awal agar judul dari head SSR tidak dobel dengan <title> fallback. --}}
+        @php($__inertiaSsrDispatched = true)
+        @php($__inertiaSsrResponse = app(\Inertia\Ssr\Gateway::class)->dispatch($page))
+        @if (!$__inertiaSsrResponse)
+            <title inertia>{{ $seo['title'] ?? $brandingSettings['app_name'] ?? config('app.name', 'WSCRM') }}</title>
+        @endif
 
         <script>
             window.brandingSettings = @json($brandingSettings ?? []);
@@ -30,18 +180,66 @@
         <link rel="icon" href="{{ $brandingSettings['app_favicon'] ?? '/1.png' }}" sizes="any">
         <link rel="icon" href="{{ $brandingSettings['app_favicon'] ?? '/1.png' }}" type="image/png">
         <link rel="apple-touch-icon" href="{{ $brandingSettings['app_favicon'] ?? '/1.png' }}">
+        <meta name="google-site-verification" content="EmlY0KJCr2wujPIPSTbzkJ1oOSbAnhpsNLj3lumHuOw">
+        <meta name="google-site-verification" content="arAUBm8-1lero-eKbXzU-oNIGpSpvuEWEOqHiaCw2bs">
 
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&display=swap" rel="stylesheet">
-        <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
-
-        @vite(['resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
+        <?php
+            // Halaman publik murni (informasional) tidak perlu hidrasi Vue/Inertia.
+            // HTML sudah di-SSR; cukup CSS inline + skrip kecil resources/js/public.ts.
+            $__staticPublic = $__inertiaSsrResponse && in_array($page['component'] ?? '', [
+                'CustomerWelcome',
+                'Public/Hosting/Index',
+                'Public/Domains/Index',
+                'Public/Domains/Search',
+                'Blog/Index',
+                'Blog/Category',
+                'Blog/Show',
+            ], true);
+        ?>
+        @if ($__staticPublic)
+            {{-- Font publik (Instrument Sans + Funnel Display) di-host sendiri, swap. --}}
+            <link rel="preload" href="/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+            <link rel="preload" href="/fonts/funnel-display-latin.woff2" as="font" type="font/woff2" crossorigin>
+            <?php
+                $__cssFiles = [];
+                $__manifestPath = public_path('build/manifest.json');
+                if (is_file($__manifestPath)) {
+                    $__manifest = json_decode(file_get_contents($__manifestPath), true) ?: [];
+                    $__addCss = function (string $file) use (&$__cssFiles): void {
+                        if ($file !== '' && is_file(public_path('build/'.$file))) {
+                            $__cssFiles[$file] = true;
+                        }
+                    };
+                    $__collectCss = function (string $key) use (&$__collectCss, &$__addCss, $__manifest): void {
+                        if ($key === 'resources/js/app.ts' || empty($__manifest[$key])) {
+                            return;
+                        }
+                        $entry = $__manifest[$key];
+                        if (!empty($entry['file']) && str_ends_with($entry['file'], '.css')) {
+                            $__addCss($entry['file']);
+                        }
+                        foreach (($entry['css'] ?? []) as $css) {
+                            $__addCss($css);
+                        }
+                        foreach (($entry['imports'] ?? []) as $import) {
+                            $__collectCss($import);
+                        }
+                    };
+                    $__collectCss('resources/css/public.css');
+                    $__collectCss("resources/js/pages/{$page['component']}.vue");
+                }
+            ?>
+            @foreach (array_keys($__cssFiles) as $__cssFile)
+                <style>{!! file_get_contents(public_path('build/'.$__cssFile)) !!}</style>
+            @endforeach
+            @vite('resources/js/public.ts')
+        @else
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
+            <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
+            @vite(['resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
+        @endif
         @inertiaHead
 
         {{-- Dynamic CSS variables from branding settings — overrides hardcoded colors in app.css --}}

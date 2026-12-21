@@ -1,0 +1,44 @@
+/*
+  CSS halaman publik Astro. Sumber komponen tetap di resources/js supaya
+  halaman admin/Laravel dan halaman publik memakai tampilan yang sama.
+*/
+@import 'tailwindcss' source(none);
+@import '../../../resources/css/pixel-ui.css';
+
+@source '../../../resources/js/pages/CustomerWelcome.vue';
+@source '../../../resources/js/pages/Public/Hosting/Index.vue';
+@source '../../../resources/js/pages/Public/Domains/Index.vue';
+@source '../../../resources/js/pages/Public/Domains/Search.vue';
+@source '../../../resources/js/pages/Public/Demos/Index.vue';
+@source '../../../resources/js/pages/Blog/Index.vue';
+@source '../../../resources/js/pages/Blog/Category.vue';
+@source '../../../resources/js/pages/Blog/Show.vue';
+@source '../../../resources/js/components/CustomerHeader.vue';
+@source '../../../resources/js/components/CustomerFooter.vue';
+@source '../../../resources/js/components/PixelField.vue';
+@source '../../../resources/js/layouts/CustomerPublicLayout.vue';
+@source '../components/**/*.vue';
+@source '../layouts/**/*.astro';
+@source '../pages/**/*.astro';
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, currentColor);
+    }
+
+    html {
+        height: 100%;
+        overflow-x: hidden;
+    }
+
+    body {
+        height: 100%;
+        min-height: 100vh;
+        overflow-x: hidden;
+        position: relative;
+    }
+}

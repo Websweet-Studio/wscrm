@@ -303,29 +303,8 @@ class ChatCompletionsController extends Controller
         }
 
         $token = trim($matches[1]);
-        $hash = hash('sha256', $token);
 
-        // Lookup O(1) via hash index; fallback ke dekripsi utk key lama tanpa hash.
-        $credit = AiCredit::where('api_key_hash', $hash)->first();
-
-        if ($credit) {
-            return $credit;
-        }
-
-        foreach (AiCredit::whereNotNull('api_key')->whereNull('api_key_hash')->get() as $legacy) {
-            try {
-                if (hash_equals(Crypt::decryptString($legacy->api_key), $token)) {
-                    // Backfill hash utk lookup cepat berikutnya.
-                    $legacy->update(['api_key_hash' => $hash]);
-
-                    return $legacy;
-                }
-            } catch (\Throwable $e) {
-                continue;
-            }
-        }
-
-        return null;
+        return AiCredit::findByApiKey($token);
     }
 
     private function error(string $message, string $type, int $status): JsonResponse

@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import PixelField from '@/components/PixelField.vue';
 import CustomerLayout from '@/layouts/CustomerLayout.vue';
-import { cn, formatDate, formatPrice } from '@/lib/utils';
+import { formatDate, formatPrice } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowRight, ChevronLeft, ReceiptText, ShoppingCart, Trash2 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
-import ConfirmModal from '@/components/ConfirmModal.vue';
+import { ArrowRight, Check, ChevronLeft, Copy, KeyRound, ReceiptText, RefreshCw, Server, ShoppingCart, Trash2, Zap } from 'lucide-vue-next';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 interface OrderItem {
     id: number;
@@ -37,15 +33,42 @@ interface Order {
 
 interface Props {
     order: Order;
+    mcp_endpoint: string;
+    mcp_api_key: string | null;
 }
 
 const props = defineProps<Props>();
 
 const deleting = ref(false);
+const csrfToken = typeof document !== 'undefined' ? (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '' : '';
+const apiKey = ref(props.mcp_api_key);
+const showKey = ref(false);
+const copiedKey = ref(false);
+const copiedMcpEndpoint = ref(false);
+const showRegenModal = ref(false);
+const regenerating = ref(false);
+const regenError = ref('');
 
 const showConfirm = ref(false);
 const confirmMessage = ref('');
 const confirmCallback = ref<(() => void) | null>(null);
+const cancelConfirmButton = ref<HTMLButtonElement | null>(null);
+
+const onModalKeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') showConfirm.value = false;
+};
+
+watch(showConfirm, async (open) => {
+    if (open) {
+        document.addEventListener('keydown', onModalKeydown);
+        await nextTick();
+        cancelConfirmButton.value?.focus();
+    } else {
+        document.removeEventListener('keydown', onModalKeydown);
+    }
+});
+
+onBeforeUnmount(() => document.removeEventListener('keydown', onModalKeydown));
 
 const openConfirm = (message: string, callback: () => void, _variant?: string) => {
     confirmMessage.value = message;
@@ -81,32 +104,33 @@ const deleteOrder = () => {
     });
 };
 
-const getStatusColor = (status: string) => {
+const statusStyle = (status: string) => {
     switch (status) {
         case 'completed':
-            return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
+            return { backgroundColor: 'var(--kpub-green-soft)', borderColor: '#c9e3d7', color: 'var(--kpub-green)' };
         case 'processing':
-            return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
+            return { backgroundColor: '#eef4fb', borderColor: '#cddff0', color: '#0f5f8a' };
         case 'pending':
-            return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300';
+            return { backgroundColor: '#fff6e8', borderColor: '#f0dcc0', color: 'var(--kpub-amber)' };
         case 'cancelled':
-            return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
+            return { backgroundColor: '#fdf0ee', borderColor: '#f0cfc9', color: '#a12b1f' };
         default:
-            return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
+            return { backgroundColor: 'var(--kpub-surface)', borderColor: 'var(--kpub-line)', color: 'var(--kpub-muted)' };
     }
 };
 
-const getStatusVariant = (status: string) => {
+const getStatusText = (status: string) => {
     switch (status) {
         case 'completed':
-            return 'default';
+            return 'Selesai';
         case 'processing':
+            return 'Diproses';
         case 'pending':
-            return 'secondary';
+            return 'Menunggu';
         case 'cancelled':
-            return 'destructive';
+            return 'Dibatalkan';
         default:
-            return 'secondary';
+            return status;
     }
 };
 
@@ -118,140 +142,375 @@ const payableAmount = computed(() => {
     const discount = Number(props.order.discount_amount || 0);
     return discount > 0 ? subtotal.value - discount : subtotal.value;
 });
+const hasHosting = computed(() => props.order.order_items.some((item) => item.item_type === 'hosting'));
+const showMcpCard = computed(
+    () => hasHosting.value && ['active', 'suspended', 'expired', 'completed', 'processing'].includes(props.order.status),
+);
+
+const maskKey = (key: string | null) => {
+    if (!key) return '';
+    return key.length > 12 ? `${key.slice(0, 8)}••••${key.slice(-4)}` : '••••••••';
+};
+
+const copyText = async (text: string) => {
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+    }
+};
+
+const copyMcpEndpoint = async () => {
+    await copyText(props.mcp_endpoint);
+    copiedMcpEndpoint.value = true;
+    setTimeout(() => (copiedMcpEndpoint.value = false), 1500);
+};
+
+const copyMcpKey = async () => {
+    if (!apiKey.value) return;
+    await copyText(apiKey.value);
+    copiedKey.value = true;
+    setTimeout(() => (copiedKey.value = false), 1500);
+};
+
+const openRegenModal = () => {
+    regenError.value = '';
+    showRegenModal.value = true;
+};
+
+const confirmRegenKey = async () => {
+    if (regenerating.value) return;
+    regenerating.value = true;
+    regenError.value = '';
+    try {
+        const res = await fetch('/customer/ai/api-key', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, Accept: 'application/json' },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.api_key) {
+            regenError.value = 'Gagal membuat API key. Coba lagi.';
+            return;
+        }
+        apiKey.value = data.api_key;
+        showKey.value = true;
+        showRegenModal.value = false;
+    } catch {
+        regenError.value = 'Tidak bisa menghubungi server. Coba lagi.';
+    } finally {
+        regenerating.value = false;
+    }
+};
 </script>
+
 
 <template>
     <Head :title="`Order #${order.id}`" />
 
     <CustomerLayout :breadcrumbs="breadcrumbs">
-        <div class="space-y-4 p-4 sm:space-y-6 sm:p-6">
-            <Card class="relative overflow-hidden border-border/60 bg-card/70 shadow-sm backdrop-blur">
-                <div class="pointer-events-none absolute inset-0 opacity-60 dark:opacity-80">
-                    <div class="absolute -inset-24 bg-[radial-gradient(closest-side,rgba(16,185,129,0.16),transparent_65%)]"></div>
-                    <div class="absolute -right-24 -top-32 h-96 w-96 bg-[radial-gradient(closest-side,rgba(34,211,238,0.14),transparent_60%)]"></div>
-                    <div class="absolute inset-0 bg-[linear-gradient(to_right,transparent_0,rgba(16,185,129,0.05)_50%,transparent_100%)]"></div>
-                </div>
-                <CardContent class="relative p-4 sm:p-6">
-                    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="pixel-ui">
+            <div class="mx-auto w-full max-w-5xl space-y-5 p-3 sm:space-y-6 sm:p-6 lg:p-8">
+                <!-- Hero -->
+                <section class="kcard relative overflow-hidden">
+                    <PixelField class="absolute inset-0" :cell="8" :fps="2" />
+                    <div class="relative flex flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8 lg:flex-row lg:items-start lg:justify-between">
                         <div class="min-w-0">
-                            <div class="mb-2 inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground">
-                                <ReceiptText class="h-3.5 w-3.5 text-emerald-600 dark:text-green-400" />
-                                <span>Detail Pesanan</span>
-                            </div>
-                            <div class="flex items-start gap-2">
-                                <Button variant="ghost" size="icon" asChild class="mt-0.5 h-10 w-10">
-                                    <Link href="/customer/orders">
-                                        <ChevronLeft class="h-5 w-5" />
-                                    </Link>
-                                </Button>
+                            <p class="font-mono text-[11px] uppercase tracking-[0.22em]" style="color: var(--kpub-muted);">
+                                Area pelanggan · Detail pesanan
+                            </p>
+                            <div class="mt-3 flex items-start gap-2">
+                                <Link
+                                    href="/customer/orders"
+                                    class="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center border transition-colors hover:bg-[var(--kpub-green-soft)]"
+                                    style="border-color: var(--kpub-line-strong); color: var(--kpub-muted);"
+                                    aria-label="Kembali ke daftar pesanan"
+                                    title="Kembali"
+                                >
+                                    <ChevronLeft class="h-4 w-4" />
+                                </Link>
                                 <div class="min-w-0">
-                                    <h1 class="font-heading text-2xl font-medium leading-tight tracking-tight sm:text-3xl">
-                                        Order <span class="font-mono">#{{ order.id }}</span>
-                                    </h1>
-                                    <p class="mt-1 text-sm text-muted-foreground">Dibuat {{ formatDate(order.created_at) }}</p>
+                                    <h1 class="break-words text-2xl sm:text-4xl">Order <span class="font-mono">#{{ order.id }}</span></h1>
+                                    <p class="mt-1 text-sm" style="color: var(--kpub-muted);">Dibuat {{ formatDate(order.created_at) }}</p>
                                 </div>
                             </div>
                         </div>
-                        <div class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[260px]">
-                            <div class="flex items-center justify-between">
-                                <Badge :variant="getStatusVariant(order.status)" :class="getStatusColor(order.status)">
-                                    {{ order.status }}
-                                </Badge>
-                                <span class="text-xs text-muted-foreground">{{ order.billing_cycle.replace('_', ' ') }}</span>
+                        <div class="grid w-full gap-2 sm:grid-cols-2 lg:w-auto lg:min-w-[260px] lg:grid-cols-1">
+                            <div class="flex items-center justify-between gap-3">
+                                <span
+                                    class="inline-flex border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]"
+                                    :style="statusStyle(order.status)"
+                                >
+                                    {{ getStatusText(order.status) }}
+                                </span>
+                                <span class="font-mono text-[10px] uppercase tracking-[0.12em]" style="color: var(--kpub-muted);">
+                                    {{ order.billing_cycle.replace('_', ' ') }}
+                                </span>
                             </div>
-                            <div class="rounded-lg border border-border/60 bg-background/60 p-3 text-right">
+                            <div class="border px-4 py-3 text-right" style="border-color: var(--kpub-line);">
                                 <template v-if="order.discount_amount && order.discount_amount > 0">
-                                    <div class="text-xs text-muted-foreground line-through">{{ formatPrice(subtotal) }}</div>
-                                    <div class="font-serif text-xl font-medium text-emerald-700 dark:text-green-400">{{ formatPrice(payableAmount) }}</div>
-                                    <div class="text-xs text-muted-foreground">Diskon: {{ formatPrice(order.discount_amount) }}</div>
+                                    <p class="knum text-xs line-through" style="color: var(--kpub-faint);">{{ formatPrice(subtotal) }}</p>
+                                    <p class="knum text-xl font-medium" style="color: var(--kpub-green);">{{ formatPrice(payableAmount) }}</p>
+                                    <p class="text-xs" style="color: var(--kpub-muted);">Diskon: {{ formatPrice(order.discount_amount) }}</p>
                                 </template>
                                 <template v-else>
-                                    <div class="font-serif text-xl font-medium text-emerald-700 dark:text-green-400">{{ formatPrice(subtotal) }}</div>
+                                    <p class="knum text-xl font-medium" style="color: var(--kpub-green);">{{ formatPrice(subtotal) }}</p>
                                 </template>
                             </div>
-                            <Button asChild variant="outline" size="sm" class="w-full justify-between">
-                                <Link href="/customer/invoices">
-                                    <span class="inline-flex items-center gap-2">
-                                        <ReceiptText class="h-4 w-4 text-emerald-600 dark:text-green-400" />
-                                        Lihat Tagihan
-                                    </span>
-                                    <ArrowRight class="h-4 w-4 opacity-70" />
-                                </Link>
-                            </Button>
+                            <Link
+                                href="/customer/invoices"
+                                class="kbtn kbtn-outline w-full justify-between sm:col-span-2 lg:col-span-1"
+                            >
+                                <span class="inline-flex items-center gap-2">
+                                    <ReceiptText class="h-4 w-4" />
+                                    Lihat Tagihan
+                                </span>
+                                <ArrowRight class="h-4 w-4" />
+                            </Link>
                         </div>
                     </div>
-                </CardContent>
-            </Card>
+                </section>
 
-            <div class="grid gap-6 lg:grid-cols-3">
-                <Card class="rounded-lg border-border/60 shadow-sm lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle class="flex items-center gap-2 font-serif font-medium tracking-tight">
-                            <ShoppingCart class="h-5 w-5" />
-                            Item Pesanan
-                        </CardTitle>
-                        <CardDescription>Rincian item yang termasuk dalam order ini</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div class="overflow-hidden rounded-lg border border-border/60">
-                            <div class="divide-y divide-border/60">
-                                <div v-for="item in order.order_items" :key="item.id" class="flex items-start justify-between gap-3 bg-background/40 px-3 py-3">
-                                    <div class="min-w-0">
-                                        <div class="truncate font-medium">
-                                            {{ item.display_name || item.domain_name || order.domain_name || item.item_type }}
-                                        </div>
-                                        <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground capitalize">
-                                            <span>{{ item.item_type }}</span>
-                                            <span v-if="item.quantity > 1">• × {{ item.quantity }}</span>
-                                            <span>• {{ (item.billing_cycle || order.billing_cycle).replace('_', ' ') }}</span>
-                                            <span v-if="item.expires_at || order.expires_at">• Kadaluarsa {{ formatDate((item.expires_at || order.expires_at) as string) }}</span>
-                                        </div>
-                                    </div>
-                                    <div class="shrink-0 text-right">
-                                        <div class="font-medium">{{ formatPrice(item.price) }}</div>
-                                    </div>
+                <div class="grid gap-4 lg:grid-cols-3 lg:gap-5">
+                    <!-- Item pesanan -->
+                    <section class="kcard overflow-hidden lg:col-span-2">
+                        <div class="flex items-center gap-2 border-b px-5 py-4" style="border-color: var(--kpub-line);">
+                            <ShoppingCart class="h-4 w-4" style="color: var(--kpub-green);" />
+                            <div>
+                                <p class="font-mono text-[10px] uppercase tracking-[0.18em]" style="color: var(--kpub-muted);">Rincian</p>
+                                <h2 class="mt-0.5 text-lg">Item Pesanan</h2>
+                                <p class="mt-0.5 text-xs" style="color: var(--kpub-muted);">Rincian item yang termasuk dalam order ini</p>
+                            </div>
+                        </div>
+
+                        <div v-if="order.order_items.length > 0">
+                            <div
+                                v-for="item in order.order_items"
+                                :key="item.id"
+                                class="flex items-start justify-between gap-3 border-b px-5 py-4 last:border-0"
+                                style="border-color: var(--kpub-line);"
+                            >
+                                <div class="min-w-0">
+                                    <p class="truncate font-medium">
+                                        {{ item.display_name || item.domain_name || order.domain_name || item.item_type }}
+                                    </p>
+                                    <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] capitalize" style="color: var(--kpub-muted);">
+                                        <span>{{ item.item_type }}</span>
+                                        <span v-if="item.quantity > 1">• × {{ item.quantity }}</span>
+                                        <span>• {{ (item.billing_cycle || order.billing_cycle).replace('_', ' ') }}</span>
+                                        <span v-if="item.expires_at || order.expires_at">
+                                            • Kadaluarsa {{ formatDate((item.expires_at || order.expires_at) as string) }}
+                                        </span>
+                                    </p>
+                                </div>
+                                <p class="knum shrink-0 text-right font-medium">{{ formatPrice(item.price) }}</p>
+                            </div>
+                        </div>
+                        <div v-else class="px-5 py-12 text-center text-sm" style="color: var(--kpub-muted);">Tidak ada item pada order ini.</div>
+                    </section>
+
+                    <!-- Ringkasan -->
+                    <section class="kcard overflow-hidden">
+                        <div class="border-b px-5 py-4" style="border-color: var(--kpub-line);">
+                            <p class="font-mono text-[10px] uppercase tracking-[0.18em]" style="color: var(--kpub-muted);">Ringkasan</p>
+                            <h2 class="mt-0.5 text-lg">Pembayaran</h2>
+                        </div>
+                        <div class="space-y-3 px-5 py-5">
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-sm" style="color: var(--kpub-muted);">Subtotal</span>
+                                <span class="knum text-sm font-medium">{{ formatPrice(subtotal) }}</span>
+                            </div>
+                            <div v-if="order.discount_amount && order.discount_amount > 0" class="flex items-center justify-between gap-3">
+                                <span class="text-sm" style="color: var(--kpub-muted);">Diskon</span>
+                                <span class="knum text-sm font-medium" style="color: var(--kpub-green);">-{{ formatPrice(order.discount_amount) }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 border-t pt-3" style="border-color: var(--kpub-line);">
+                                <span class="text-sm font-medium">Total</span>
+                                <span class="knum text-lg font-medium">{{ formatPrice(payableAmount) }}</span>
+                            </div>
+
+                            <div v-if="order.status === 'pending'" class="pt-1">
+                                <button
+                                    type="button"
+                                    class="kbtn w-full"
+                                    style="background-color: #a12b1f; color: #ffffff;"
+                                    :disabled="deleting"
+                                    @click="deleteOrder"
+                                >
+                                    <Trash2 class="h-4 w-4" />
+                                    {{ deleting ? 'Menghapus...' : 'Hapus Order' }}
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- MCP Hosting untuk Agent AI -->
+                <section v-if="showMcpCard" class="kcard overflow-hidden">
+                    <div class="flex items-center gap-2 border-b px-5 py-4" style="border-color: var(--kpub-line);">
+                        <Zap class="h-4 w-4" style="color: var(--kpub-green);" />
+                        <div>
+                            <p class="font-mono text-[10px] uppercase tracking-[0.18em]" style="color: var(--kpub-muted);">MCP Hosting</p>
+                            <h2 class="mt-0.5 text-lg">Agent AI Pribadi</h2>
+                            <p class="mt-0.5 text-xs" style="color: var(--kpub-muted);">
+                                Hubungkan Hermes, Claude Code, atau klien MCP lain ke layanan hosting pada order ini
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 px-5 py-5">
+                        <p class="text-sm" style="color: var(--kpub-muted);">
+                            Gunakan endpoint MCP dan API key di bawah pada agent AI Anda. Akses bersifat hanya-baca dan dibatasi ke akun hosting milik Anda.
+                        </p>
+
+                        <div class="grid gap-4 lg:grid-cols-2">
+                            <!-- Endpoint MCP -->
+                            <div class="space-y-2">
+                                <p class="font-mono text-[10px] uppercase tracking-[0.16em]" style="color: var(--kpub-muted);">Endpoint MCP</p>
+                                <div class="flex items-center gap-2 border px-3 py-2" style="border-color: var(--kpub-line-strong); background-color: var(--kpub-surface);">
+                                    <Server class="h-4 w-4 shrink-0" style="color: var(--kpub-muted);" />
+                                    <code class="min-w-0 flex-1 break-all font-mono text-sm">{{ mcp_endpoint }}</code>
+                                    <button
+                                        class="inline-flex shrink-0 cursor-pointer items-center gap-1 border px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] hover:opacity-70"
+                                        style="border-color: var(--kpub-line-strong); color: var(--kpub-muted);"
+                                        title="Salin endpoint MCP"
+                                        @click="copyMcpEndpoint"
+                                    >
+                                        <Check v-if="copiedMcpEndpoint" class="h-3.5 w-3.5" style="color: var(--kpub-green);" />
+                                        <Copy v-else class="h-3.5 w-3.5" />
+                                        {{ copiedMcpEndpoint ? 'Tersalin' : 'Salin' }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- API Key -->
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between gap-3">
+                                    <p class="font-mono text-[10px] uppercase tracking-[0.16em]" style="color: var(--kpub-muted);">API Key</p>
+                                    <button
+                                        v-if="apiKey"
+                                        class="cursor-pointer font-mono text-[10px] uppercase tracking-[0.12em] hover:underline"
+                                        style="color: var(--kpub-green);"
+                                        @click="showKey = !showKey"
+                                    >
+                                        {{ showKey ? 'Sembunyikan' : 'Lihat' }}
+                                    </button>
+                                </div>
+                                <div v-if="apiKey" class="flex items-center gap-2 border px-3 py-2" style="border-color: var(--kpub-line-strong); background-color: var(--kpub-surface);">
+                                    <KeyRound class="h-4 w-4 shrink-0" style="color: var(--kpub-muted);" />
+                                    <code class="min-w-0 flex-1 truncate font-mono text-sm">{{ showKey ? apiKey : maskKey(apiKey) }}</code>
+                                    <button
+                                        class="inline-flex shrink-0 cursor-pointer items-center gap-1 border px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] hover:opacity-70"
+                                        style="border-color: var(--kpub-line-strong); color: var(--kpub-muted);"
+                                        title="Salin API key"
+                                        @click="copyMcpKey"
+                                    >
+                                        <Check v-if="copiedKey" class="h-3.5 w-3.5" style="color: var(--kpub-green);" />
+                                        <Copy v-else class="h-3.5 w-3.5" />
+                                        {{ copiedKey ? 'Tersalin' : 'Salin' }}
+                                    </button>
+                                </div>
+                                <div v-else class="flex flex-wrap items-center gap-2 border px-3 py-2" style="border-color: var(--kpub-line-strong); background-color: var(--kpub-surface);">
+                                    <KeyRound class="h-4 w-4 shrink-0" style="color: var(--kpub-muted);" />
+                                    <span class="min-w-0 flex-1 text-sm" style="color: var(--kpub-muted);">Belum ada API key</span>
+                                    <button class="kbtn kbtn-outline cursor-pointer text-xs" @click="openRegenModal">
+                                        <Zap class="h-3.5 w-3.5" /> Generate API Key
+                                    </button>
                                 </div>
                             </div>
                         </div>
-                    </CardContent>
-                </Card>
 
-                <Card class="rounded-lg border-border/60 shadow-sm">
-                    <CardHeader>
-                        <CardTitle class="font-serif font-medium tracking-tight">Ringkasan</CardTitle>
-                        <CardDescription>Informasi pembayaran order</CardDescription>
-                    </CardHeader>
-                    <CardContent class="space-y-3">
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm text-muted-foreground">Subtotal</span>
-                            <span class="text-sm font-medium">{{ formatPrice(subtotal) }}</span>
-                        </div>
-                        <div v-if="order.discount_amount && order.discount_amount > 0" class="flex items-center justify-between">
-                            <span class="text-sm text-muted-foreground">Diskon</span>
-                            <span class="text-sm font-medium">-{{ formatPrice(order.discount_amount) }}</span>
-                        </div>
-                        <div class="flex items-center justify-between border-t pt-3">
-                            <span class="text-sm font-medium">Total</span>
-                            <span class="font-serif text-lg font-medium">{{ formatPrice(payableAmount) }}</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button v-if="apiKey" class="kbtn kbtn-outline cursor-pointer text-xs" @click="openRegenModal">
+                                <RefreshCw class="h-3.5 w-3.5" /> Generate / Ganti Key
+                            </button>
+                            <Link href="/customer/ai" class="kbtn kbtn-outline justify-between text-xs">
+                                Kelola di Halaman Token AI
+                                <ArrowRight class="h-3.5 w-3.5" />
+                            </Link>
                         </div>
 
-                        <div class="pt-2">
-                            <Button
-                                v-if="order.status === 'pending'"
-                                variant="destructive"
-                                class="w-full"
-                                :disabled="deleting"
-                                @click="deleteOrder"
-                            >
-                                <Trash2 class="mr-2 h-4 w-4" />
-                                {{ deleting ? 'Menghapus...' : 'Hapus Order' }}
-                            </Button>
+                        <div class="overflow-hidden border" style="border-color: var(--kpub-deep); background-color: var(--kpub-deep);">
+                            <div class="border-b px-3 py-2 font-mono text-[10px] uppercase tracking-[0.16em]" style="border-color: #24483a; color: var(--kpub-deep-ink);">
+                                Konfigurasi agent MCP
+                            </div>
+                            <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed" style="color: var(--kpub-deep-ink);"><code>URL      : {{ mcp_endpoint }}
+Transport: Streamable HTTP (POST JSON-RPC)
+Header   : Authorization: Bearer &lt;API_KEY&gt;
+Tools    : daftar_akun, detail_akun, daftar_paket</code></pre>
                         </div>
-                    </CardContent>
-                </Card>
+
+                        <p class="text-xs" style="color: var(--kpub-muted);">
+                            API key ini sama dengan API key AI Anda. Mengganti key akan langsung mencabut akses agent yang memakai key lama.
+                        </p>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Modal konfirmasi -->
+            <div v-if="showConfirm" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+                <div class="fixed inset-0" style="background-color: rgba(13, 18, 16, 0.5);" @click="showConfirm = false"></div>
+                <div
+                    class="kcard relative w-full max-w-md p-6"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="cancel-order-title"
+                >
+                    <div class="flex items-start gap-3">
+                        <span
+                            class="flex h-9 w-9 shrink-0 items-center justify-center border"
+                            style="background-color: #fdf0ee; border-color: #f0cfc9; color: #a12b1f;"
+                        >
+                            <Trash2 class="h-4 w-4" />
+                        </span>
+                        <div class="min-w-0">
+                            <p class="font-mono text-[10px] uppercase tracking-[0.16em]" style="color: #a12b1f;">Konfirmasi</p>
+                            <h2 id="cancel-order-title" class="mt-1 text-lg">Hapus Order</h2>
+                            <p class="mt-1 text-sm" style="color: var(--kpub-muted);">{{ confirmMessage }}</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                        <button ref="cancelConfirmButton" type="button" class="kbtn kbtn-outline" @click="showConfirm = false">
+                            Batal
+                        </button>
+                        <button
+                            type="button"
+                            class="kbtn"
+                            style="background-color: #a12b1f; color: #ffffff;"
+                            :disabled="deleting"
+                            @click="handleConfirm"
+                        >
+                            Hapus
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal generate API key untuk MCP -->
+            <div v-if="showRegenModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+                <div class="fixed inset-0" style="background-color: rgba(13, 18, 16, 0.5);" @click="showRegenModal = false"></div>
+                <div class="kcard relative w-full max-w-md p-6" role="dialog" aria-modal="true" aria-labelledby="regen-mcp-key-title">
+                    <p class="font-mono text-[10px] uppercase tracking-[0.18em]" style="color: var(--kpub-muted);">API Key</p>
+                    <h2 id="regen-mcp-key-title" class="mt-1 text-lg">Generate API Key Baru</h2>
+                    <p class="mt-3 border-t pt-3 text-sm" style="border-color: var(--kpub-line); color: var(--kpub-muted);">
+                        Key lama akan <strong style="color: var(--kpub-ink);">langsung tidak berlaku</strong> untuk AI dan MCP hosting. Perbarui key di semua agent yang memakainya.
+                    </p>
+                    <p v-if="regenError" class="mt-3 border px-3 py-2 text-xs" style="border-color: #f0cfc9; background-color: #fdf0ee; color: #a12b1f;">
+                        {{ regenError }}
+                    </p>
+                    <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                        <button type="button" class="kbtn kbtn-outline" :disabled="regenerating" @click="showRegenModal = false">Batal</button>
+                        <button type="button" class="kbtn kbtn-primary" :disabled="regenerating" @click="confirmRegenKey">
+                            {{ regenerating ? 'Membuat...' : 'Generate Baru' }}
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
-
-        <ConfirmModal :show="showConfirm" :message="confirmMessage" @confirm="handleConfirm" @cancel="showConfirm = false" />
     </CustomerLayout>
 </template>

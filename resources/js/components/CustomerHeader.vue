@@ -43,9 +43,8 @@ watch(mobileMenuOpen, (open) => {
     <header class="sticky top-0 z-40 border-b" style="border-color: var(--kpub-line); background-color: rgba(255, 255, 255, 0.88); backdrop-filter: blur(10px);">
         <div class="kcontainer flex h-16 items-center justify-between gap-6">
             <Link href="/" class="flex shrink-0 items-center gap-2" aria-label="Beranda">
-                <img v-if="appLogo" :src="appLogo" :alt="appName" class="h-8 w-8 object-contain dark:hidden" />
-                <img v-if="appLogoDark" :src="appLogoDark" :alt="appName" class="hidden h-8 w-8 object-contain dark:block" />
-                <span class="kdisplay text-lg" style="letter-spacing: -0.01em;">{{ appName }}</span>
+                <img v-if="appLogo" :src="appLogo" :alt="appName" width="32" height="32" class="h-8 w-8 object-contain dark:hidden" />
+                <img v-if="appLogoDark" :src="appLogoDark" :alt="appName" width="32" height="32" class="hidden h-8 w-8 object-contain dark:block" />
             </Link>
 
             <nav class="hidden items-center gap-7 md:flex" aria-label="Navigasi utama">
@@ -65,59 +64,98 @@ watch(mobileMenuOpen, (open) => {
 
             <div class="hidden items-center gap-2 md:flex">
                 <template v-if="isAdmin || isCustomer">
-                    <Link :href="dashboardHref" class="kbtn kbtn-outline kbtn-pixel">
+                    <Link :href="dashboardHref" class="kbtn kbtn-primary">
                         <LayoutGrid class="h-4 w-4" />
                         Dashboard
                     </Link>
-                    <button class="kbtn kbtn-ghost kbtn-pixel" @click="handleLogout">
+                    <button
+                        class="kbtn kbtn-outline"
+                        style="background-color: var(--kpub-green-soft); color: var(--kpub-green); box-shadow: none;"
+                        :data-logout-url="isAdmin ? '/logout' : '/customer/logout'"
+                        @click="handleLogout"
+                    >
                         <LogOut class="h-4 w-4" />
                         Keluar
                     </button>
                 </template>
                 <template v-else>
-                    <Link href="/login" class="kbtn kbtn-outline kbtn-pixel">Masuk</Link>
-                    <Link href="/customer/register" class="kbtn kbtn-primary kbtn-pixel">Daftar</Link>
+                    <Link href="/login" class="kbtn kbtn-outline">Masuk</Link>
+                    <Link href="/customer/register" class="kbtn kbtn-primary">Daftar</Link>
                 </template>
             </div>
 
             <button
-                class="inline-flex h-10 w-10 items-center justify-center rounded-full md:hidden"
+                type="button"
+                class="inline-flex h-10 w-10 items-center justify-center kbtn-pixel md:hidden"
                 style="color: var(--kpub-ink);"
                 :aria-expanded="mobileMenuOpen"
                 :aria-label="mobileMenuOpen ? 'Tutup menu' : 'Buka menu'"
                 aria-controls="kpub-mobile-menu"
+                data-public-menu-toggle
                 @click="mobileMenuOpen = !mobileMenuOpen"
             >
-                <Menu v-if="!mobileMenuOpen" class="h-5 w-5" />
-                <X v-else class="h-5 w-5" />
+                <span data-public-menu-icon="open" class="inline-flex" :hidden="mobileMenuOpen"><Menu class="h-5 w-5" /></span>
+                <span data-public-menu-icon="close" class="inline-flex" :hidden="!mobileMenuOpen"><X class="h-5 w-5" /></span>
             </button>
         </div>
-
-        <!-- Panel mobile: satu lembar penuh, bukan drawer bertumpuk -->
-        <Teleport to="body">
-            <div v-if="mobileMenuOpen" id="kpub-mobile-menu" class="kpub fixed inset-x-0 top-16 bottom-0 z-30 overflow-y-auto md:hidden" style="background-color: var(--kpub-bg);">
-                <nav class="kcontainer flex min-h-full flex-col gap-1 pt-4 pb-8" aria-label="Navigasi mobile">
-                    <Link
-                        v-for="item in navItems"
-                        :key="item.href"
-                        :href="item.href"
-                        class="border-b py-3.5 text-lg"
-                        style="border-color: var(--kpub-line); font-family: var(--kpub-display);"
-                        @click="mobileMenuOpen = false"
-                    >
-                        {{ item.label }}
-                    </Link>
-
-                    <div class="mt-6 flex flex-col gap-2">
-                        <template v-if="isAdmin || isCustomer">
-                            <Link :href="dashboardHref" class="kbtn kbtn-primary kbtn-pixel w-full" @click="mobileMenuOpen = false">Dashboard</Link>
-                            <button class="kbtn kbtn-outline kbtn-pixel w-full" @click="handleLogout(); mobileMenuOpen = false">Keluar</button>
-                            <Link href="/customer/register" class="kbtn kbtn-primary kbtn-pixel w-full" @click="mobileMenuOpen = false">Daftar</Link>
-                            <Link href="/login" class="kbtn kbtn-outline kbtn-pixel w-full" @click="mobileMenuOpen = false">Masuk</Link>
-                        </template>
-                    </div>
-                </nav>
-            </div>
-        </Teleport>
     </header>
+
+
+    <!-- Panel mobile: satu lembar penuh, bukan drawer bertumpuk. Di luar header agar position: fixed tidak terkurung backdrop-filter. -->
+    <div :hidden="!mobileMenuOpen" id="kpub-mobile-menu" data-public-mobile-menu class="kpub fixed inset-x-0 top-16 bottom-0 z-50 overflow-y-auto md:hidden" style="background-color: var(--kpub-bg);">
+            <nav class="kcontainer flex min-h-full flex-col gap-1 pt-4 pb-8" aria-label="Navigasi mobile">
+                <Link
+                    v-for="item in navItems"
+                    :key="item.href"
+                    :href="item.href"
+                    class="border-b py-3.5 text-lg"
+                    style="border-color: var(--kpub-line); font-family: var(--kpub-display);"
+                    @click="mobileMenuOpen = false"
+                >
+                    {{ item.label }}
+                </Link>
+
+                <div class="mt-6 flex flex-col gap-2">
+                    <template v-if="isAdmin || isCustomer">
+                        <Link :href="dashboardHref" class="kbtn kbtn-primary w-full" @click="mobileMenuOpen = false">Dashboard</Link>
+                        <button class="kbtn kbtn-outline w-full" :data-logout-url="isAdmin ? '/logout' : '/customer/logout'" @click="handleLogout(); mobileMenuOpen = false">Keluar</button>
+                        <Link href="/customer/register" class="kbtn kbtn-primary w-full" @click="mobileMenuOpen = false">Daftar</Link>
+                        <Link href="/login" class="kbtn kbtn-outline w-full" @click="mobileMenuOpen = false">Masuk</Link>
+                    </template>
+                </div>
+            </nav>
+        </div>
 </template>
+
+<style scoped>
+#kpub-mobile-menu[hidden] {
+    display: none !important;
+}
+[data-public-menu-icon][hidden] {
+    display: none !important;
+}
+</style>
+
+
+<style scoped>
+/* Header publik: samakan tombol dengan bahasa pixel halaman. */
+.kpub .kbtn {
+    border-radius: 0;
+    clip-path: polygon(
+        0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
+        calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+        100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+        8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)
+    );
+}
+
+.kpub .kbtn-outline {
+    border-color: transparent;
+    background-color: #ffffff;
+    box-shadow: inset 0 0 0 1px var(--kpub-line-strong);
+}
+
+.kpub .kbtn-outline:hover {
+    background-color: var(--kpub-green-soft);
+}
+</style>
